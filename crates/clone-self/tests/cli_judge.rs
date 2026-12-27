@@ -404,6 +404,72 @@ fn forbidden_authorization_header_falls_back_without_echoing_value() {
 }
 
 #[test]
+fn non_ascii_extra_header_value_falls_back_without_echoing() {
+    let output = eval_llm_without_server(&[(
+        "CLONE_SELF_JUDGE_EXTRA_HEADERS",
+        r#"{"x-test":"SECRET-HEADER-é"}"#,
+    )]);
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "rules_only");
+    assert_eq!(report["verdict"], "NEEDS_JUDGE");
+    let judge_error = report["judge_error"].as_str().unwrap();
+    assert!(judge_error.contains("x-test"), "{judge_error}");
+    assert!(judge_error.contains("invalid value"), "{judge_error}");
+    assert!(!judge_error.contains("SECRET-HEADER"), "{judge_error}");
+    assert!(!judge_error.contains('é'), "{judge_error}");
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("SECRET-HEADER"));
+    assert_no_key(&output);
+}
+
+#[test]
+fn non_ascii_api_key_falls_back_without_echoing() {
+    let output = eval_llm_without_server(&[("CLONE_SELF_JUDGE_API_KEY", "SECRET-KEY-CLONE-SELF-é")]);
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "rules_only");
+    assert_eq!(report["verdict"], "NEEDS_JUDGE");
+    let judge_error = report["judge_error"].as_str().unwrap();
+    assert!(judge_error.contains("CLONE_SELF_JUDGE_API_KEY"), "{judge_error}");
+    assert!(!judge_error.contains("SECRET-KEY-CLONE-SELF"), "{judge_error}");
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("SECRET-KEY-CLONE-SELF"));
+    assert_no_key(&output);
+}
+
+#[test]
+fn transport_errors_do_not_echo_url_details() {
+    let output = eval_llm_without_server(&[(
+        "CLONE_SELF_JUDGE_BASE_URL",
+        "http://127.0.0.1:9/SECRET-URL-PATH",
+    )]);
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "rules_only");
+    assert_eq!(report["verdict"], "NEEDS_JUDGE");
+    let judge_error = report["judge_error"].as_str().unwrap();
+    assert!(judge_error.contains("judge request failed"), "{judge_error}");
+    assert!(!judge_error.contains("SECRET-URL-PATH"), "{judge_error}");
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("SECRET-URL-PATH"));
+    assert_no_key(&output);
+}
+
+#[test]
+fn schema_type_error_falls_back_without_echoing_quote() {
+    const SCHEMA_SENTINEL: &str = "SECRET-QUOTE-SENTINEL-SCHEMA";
+    let mut value: Value =
+        serde_json::from_str(&judge_json([22, 23, 26, 19], PASS_EVIDENCE, json!([]))).unwrap();
+    value["criteria"][0]["evidence"] = json!(SCHEMA_SENTINEL);
+    let (output, _request) = eval_with_judge("content/pass.md", &value.to_string(), 200);
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "rules_only");
+    assert_eq!(report["verdict"], "NEEDS_JUDGE");
+    assert!(report["score"].is_null());
+    let judge_error = report["judge_error"].as_str().unwrap();
+    assert!(judge_error.contains("schema"), "{judge_error}");
+    assert!(!judge_error.contains(SCHEMA_SENTINEL), "{judge_error}");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(SCHEMA_SENTINEL));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains(SCHEMA_SENTINEL));
+    assert_no_key(&output);
+}
+
+#[test]
 fn invalid_extra_headers_do_not_echo_values() {
     let output = eval_llm_without_server(&[(
         "CLONE_SELF_JUDGE_EXTRA_HEADERS",

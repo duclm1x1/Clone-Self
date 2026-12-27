@@ -65,7 +65,7 @@ fn parse_extra_headers(raw: &str) -> Result<Vec<(String, String)>, String> {
                 "CLONE_SELF_JUDGE_EXTRA_HEADERS entry '{name}' value must not be empty"
             ));
         }
-        if text.chars().any(|character| character.is_control()) {
+        if text.bytes().any(|byte| !(0x20..=0x7E).contains(&byte)) {
             return Err(format!(
                 "CLONE_SELF_JUDGE_EXTRA_HEADERS entry '{name}' has an invalid value"
             ));
@@ -96,10 +96,19 @@ impl JudgeConfig {
         if model.is_empty() {
             return Err("missing CLONE_SELF_JUDGE_MODEL".to_string());
         }
-        let api_key = env::var("CLONE_SELF_JUDGE_API_KEY")
-            .ok()
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty());
+        let api_key = match env::var("CLONE_SELF_JUDGE_API_KEY") {
+            Ok(value) => {
+                let trimmed = value.trim();
+                if trimmed.is_empty() {
+                    None
+                } else if trimmed.bytes().any(|byte| !(0x21..=0x7E).contains(&byte)) {
+                    return Err("CLONE_SELF_JUDGE_API_KEY contains invalid characters".to_string());
+                } else {
+                    Some(trimmed.to_string())
+                }
+            }
+            Err(_) => None,
+        };
         let timeout_secs = match env::var("CLONE_SELF_JUDGE_TIMEOUT_SECS") {
             Ok(value) if !value.trim().is_empty() => {
                 let parsed = value.trim().parse::<u64>().map_err(|_| {
@@ -253,7 +262,7 @@ pub fn parse_judge_content(
 ) -> Result<JudgeResult, String> {
     let json_text = extract_json_object(raw)?;
     let parsed: RawJudge = serde_json::from_str(json_text)
-        .map_err(|error| format!("judge JSON does not match schema: {error}"))?;
+        .map_err(|_| "judge JSON does not match schema".to_string())?;
 
     let normalized_content = normalize_for_match(content);
     let mut errors = Vec::new();
@@ -385,6 +394,17 @@ fn endpoint(base_url: &str) -> String {
     }
 }
 
+fn judge_request_error(error: ureq::Error) -> String {
+    match error {
+        ureq::Error::Status(code, _) => format!("judge request failed: HTTP status {code}"),
+        ureq::Error::Transport(transport) => match transport.kind() {
+            ureq::ErrorKind::BadHeader => "judge request failed: invalid HTTP header".to_string(),
+            ureq::ErrorKind::InvalidUrl => "judge request failed: invalid URL".to_string(),
+            kind => format!("judge request failed: {kind}"),
+        },
+    }
+}
+
 pub fn call_judge(cfg: &JudgeConfig, profile: &Profile, content: &str) -> Result<JudgeResult, String> {
     let url = endpoint(&cfg.base_url);
     let body = json!({
@@ -410,10 +430,10 @@ pub fn call_judge(cfg: &JudgeConfig, profile: &Profile, content: &str) -> Result
     }
     let response = request
         .send_string(&body.to_string())
-        .map_err(|error| format!("judge request failed: {error}"))?;
+        .map_err(judge_request_error)?;
     let response_text = response
         .into_string()
-        .map_err(|error| format!("cannot read judge response: {error}"))?;
+        .map_err(|_| "cannot read judge response".to_string())?;
     let envelope: Value = serde_json::from_str(&response_text)
         .map_err(|_| "judge response is not valid JSON".to_string())?;
     let content_text = envelope
@@ -471,6 +491,22 @@ mod tests {
             ]
         );
         assert!(parse_extra_headers("{}").unwrap().is_empty());
+    }
+
+    #[test]
+    fn parse_extra_headers_rejects_non_ascii_and_control_values() {
+        for (raw, name) in [
+            (r#"{"x-test":"SECRET-HEADER-é"}"#, "x-test"),
+            (r#"{"x-test":"SECRET-HEADER-Ω"}"#, "x-test"),
+            (r#"{"x-test":"SECRET-HEADER-\u0007"}"#, "x-test"),
+        ] {
+            let error = parse_extra_headers(raw).unwrap_err();
+            assert!(error.contains(name), "{error}");
+            assert!(error.contains("invalid value"), "{error}");
+            assert!(!error.contains("SECRET-HEADER"), "{error}");
+            assert!(!error.contains('é'), "{error}");
+            assert!(!error.contains('Ω'), "{error}");
+        }
     }
 
     #[test]

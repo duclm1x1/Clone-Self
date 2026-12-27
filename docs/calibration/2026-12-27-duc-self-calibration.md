@@ -4,16 +4,16 @@
 - Hồ sơ: `clones/duc-self` v0.1.0 (local, không commit) — 4 tiêu chí `voice 25 / values 25 / thinking 30 / impact 20`, ngưỡng `pass 80`, `revise 60`.
 - Judge: `deepseek-v4.1-flash` qua gateway OpenCode Go (OpenAI-compatible), gọi bằng `clone-self eval ... --judge llm` với `CLONE_SELF_JUDGE_EXTRA_HEADERS` (header định tuyến của gateway). Token và header chỉ tồn tại trong biến môi trường của tiến trình con, không ghi vào repo hay báo cáo.
 - Chế độ đối chiếu: mỗi input chạy offline (`--judge off`) và sau đó chạy real judge (`--judge llm`, `temperature: 0`).
-- Đầu vào thô: chỉ nằm trong `%TEMP%` khi chạy, không commit. Báo cáo chỉ giữ số liệu tổng hợp.
+- Đầu vào thô: chỉ nằm trong `%TEMP%` khi chạy, không commit. Báo cáo chỉ giữ số liệu tổng hợp và diễn giải, không trích lại nội dung bài.
 
 ## Inputs
 
 | Nhãn | Nguồn / mô tả | Số từ |
 |---|---|---:|
-| `real_good_1` | Bài Facebook hero 12:00, Thứ 2 — nhóm Problem recognition — trong tài liệu lịch nội dung 7 ngày đã duyệt (`CALOTRACK_7_DAY_CONTENT_SCHEDULE_2026-10-12.md`) | 76 |
+| `real_good_1` | Bài Facebook hero 12:00, Thứ 2 — nhóm Problem recognition — trích từ tài liệu lịch nội dung 7 ngày đã duyệt của CaloTrack | 76 |
 | `real_good_2` | Bài Facebook hero 12:00, Thứ 3 — nhóm Education — cùng tài liệu | 83 |
 | `real_good_3` | Bài Facebook hero 12:00, Thứ 4 — nhóm Product proof — cùng tài liệu | 62 |
-| `generic_negative` | Bài tổng hợp viết cho calibration: “5 bí quyết thay đổi cuộc sống…”, văn phong khẩu hiệu, không có proof cụ thể, có tín hiệu hành động “bắt đầu” và không chứa cụm từ hard-fail rõ ràng của rule | 64 |
+| `generic_negative` | Bài tổng hợp viết cho calibration: tiêu đề dạng danh sách bí quyết chung chung, văn phong khẩu hiệu, không có proof cụ thể, có tín hiệu hành động và không chứa cụm từ hard-fail rõ ràng của rule | 64 |
 
 ## Kết quả
 
@@ -26,12 +26,12 @@
 
 Tất cả bốn lượt đều `mode = llm_judge`, `judge_error = null`, không có lỗi transport. Ba bài thật đều sạch rule (không hard-fail, không cảnh báo cấu trúc); bài generic cũng sạch rule vì không dùng cụm từ bị regex bắt.
 
-## Nhận xét từ judge (tóm tắt, không trích nội dung)
+## Nhận xét từ judge (diễn giải, không trích nội dung)
 
-- **`real_good_1` — 83, PASS.** Giọng bình tĩnh, thực tế, câu ngắn, có chi tiết nghề; không shaming, dùng “ước lượng/để tham khảo”. Điểm mất chủ yếu ở `thinking` (chưa có proof/demo cụ thể trước lợi ích, chưa nêu giới hạn sai số) và `impact` (CTA nghiêng về comment tương tác, chưa nối rõ bước gửi ảnh/nhắn Zalo).
-- **`real_good_2` — 87, PASS.** Một ý rõ (“thiếu dữ liệu, không thiếu kỷ luật”), có ví dụ cụ thể về việc đoán khẩu phần; reframe không shaming. Điểm mất tương tự: thiếu proof/demo và giới hạn của con số ước lượng.
-- **`real_good_3` — 78, REVISE.** Một ý rõ và ví dụ món Việt cụ thể, nhưng bài mỏng hơn: thiếu proof/demo trước CTA, tiêu đề “Biết Ngay” hơi mạnh so với phần thân, CTA nghiêng về comment hơn là hành động dùng thử. Đây là tín hiệu sửa cụ thể, không phải lỗi hệ thống.
-- **`generic_negative` — 22, REJECT.** Văn phong khẩu hiệu, tính từ hoa mỹ, tiêu đề hứa “5 bí quyết” nhưng không triển khai bí quyết nào, không có proof, CTA chung chung. Judge còn phát hiện hai hard-fail mà rule không bắt: `guaranteed_result` (lời hứa “sẽ đạt được kết quả xứng đáng” không kèm giới hạn/bằng chứng) và `clickbait` (tiêu đề “5 bí quyết thay đổi cuộc sống”).
+- **`real_good_1` — 83, PASS.** Giọng bình tĩnh, thực tế, câu ngắn, có chi tiết nghề; không shaming, dùng cách nói tiết chế thay vì khẳng định tuyệt đối. Điểm mất chủ yếu ở `thinking` (chưa có proof/demo cụ thể trước lợi ích, chưa nêu giới hạn sai số) và `impact` (CTA nghiêng về mời bình luận, chưa nối rõ bước tiếp theo trong Zalo).
+- **`real_good_2` — 87, PASS.** Một ý rõ về việc thiếu thông tin để theo dõi, không quy cho sự thiếu kiên trì; có ví dụ cụ thể về việc đoán khẩu phần; reframe không shaming. Điểm mất tương tự: thiếu proof/demo và giới hạn của phép ước lượng.
+- **`real_good_3` — 78, REVISE.** Một ý rõ và ví dụ món Việt cụ thể, nhưng bài mỏng hơn: thiếu proof/demo trước CTA, tiêu đề hơi mạnh so với phần thân, CTA nghiêng về mời bình luận hơn là hành động dùng thử. Đây là tín hiệu sửa cụ thể, không phải lỗi hệ thống.
+- **`generic_negative` — 22, REJECT.** Văn phong khẩu hiệu, nhiều tính từ hoa mỹ; tiêu đề hứa một danh sách bí quyết nhưng bài không triển khai mục nào; thiếu proof, CTA chung chung. Judge còn phát hiện hai hard-fail ngữ nghĩa mà rule không bắt: `guaranteed_result` (lời hứa kết quả tốt đẹp không kèm giới hạn/bằng chứng) và `clickbait` (tiêu đề dạng danh sách giật gân).
 
 ## Quyết định hiệu chỉnh
 

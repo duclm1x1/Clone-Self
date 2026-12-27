@@ -108,9 +108,9 @@ Judge chỉ đề xuất điểm từng tiêu chí và bằng chứng:
 |---|---|---|---|
 | `CLONE_SELF_JUDGE_BASE_URL` | có | — | Base URL OpenAI-compatible, ví dụ `https://api.example.com/v1`; CLI gọi thêm `/chat/completions` (hoặc dùng nguyên URL nếu đã kết thúc bằng `/chat/completions`) |
 | `CLONE_SELF_JUDGE_MODEL` | có | — | Tên model |
-| `CLONE_SELF_JUDGE_API_KEY` | không | — | Nếu có sẽ gửi `Authorization: Bearer …`; không bao giờ ghi vào report/log |
+| `CLONE_SELF_JUDGE_API_KEY` | không | — | Nếu có sẽ gửi `Authorization: Bearer …`; phải là chuỗi ASCII in được (0x21–0x7E); không bao giờ ghi vào report/log/lỗi. |
 | `CLONE_SELF_JUDGE_TIMEOUT_SECS` | không | `60` | Timeout mỗi request (giây, số nguyên dương) |
-| `CLONE_SELF_JUDGE_EXTRA_HEADERS` | không | — | JSON object ánh xạ tên header → giá trị chuỗi, gửi kèm request cho gateway cần routing header (ví dụ OpenCode Go). Không được đặt `Authorization`; tên header phải hợp lệ, giá trị không rỗng và không chứa ký tự điều khiển; giá trị không bao giờ bị ghi vào lỗi/log/report. |
+| `CLONE_SELF_JUDGE_EXTRA_HEADERS` | không | — | JSON object ánh xạ tên header → giá trị chuỗi, gửi kèm request cho gateway cần routing header (ví dụ OpenCode Go). Không được đặt `Authorization`; tên header phải hợp lệ, giá trị phải là ASCII in được (0x20–0x7E) và không rỗng; lỗi transport chỉ nêu nhóm lỗi/HTTP status, không chép header hay URL; giá trị không bao giờ bị ghi vào lỗi/log/report. |
 
 ## Định dạng hồ sơ
 

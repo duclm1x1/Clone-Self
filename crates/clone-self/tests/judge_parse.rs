@@ -142,6 +142,20 @@ fn rejects_ungrounded_quote() {
 }
 
 #[test]
+fn rejects_schema_type_mismatches_without_echoing_string_values() {
+    for (field, sentinel) in [
+        ("evidence", "SECRET-QUOTE-SENTINEL-SCHEMA"),
+        ("score", "SECRET-SCORE-SENTINEL-SCHEMA"),
+    ] {
+        let mut value = valid_value();
+        value["criteria"][0][field] = json!(sentinel);
+        let error = parse(&value).unwrap_err();
+        assert!(error.contains("schema"), "{field}: {error}");
+        assert!(!error.contains(sentinel), "{field}: value echoed: {error}");
+    }
+}
+
+#[test]
 fn rejects_unknown_duplicate_or_ungrounded_hard_fails() {
     let mut unknown = valid_value();
     unknown["hard_fails"] = json!([{
