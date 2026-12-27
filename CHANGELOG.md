@@ -7,6 +7,13 @@ and Clone-Self follows [Semantic Versioning](https://semver.org/).
 Clone-Self versions are independent from the upstream Distilly version pinned in
 `package.json` and `SKILL.md`. Upstream version fields are left untouched.
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- Local stdio MCP server (`clone-self mcp --profile <dir>`): JSON-RPC 2.0 `initialize`, `ping`, `tools/list`, `tools/call`, notifications, and error codes; tools `get_evaluation_lens` (rubric + self/persona lens, no owner/source paths/regex) and `evaluate_content` (rules-only or LLM judge, Markdown/JSON report plus structured content).
+- MCP unit tests for protocol negotiation, notifications, tool schemas, lens privacy, offline evaluation verdicts, JSON output, bad arguments, and JSON-RPC errors.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

@@ -2,6 +2,7 @@
 
 pub mod export;
 pub mod judge;
+pub mod mcp;
 pub mod profile;
 pub mod report;
 pub mod rubric;

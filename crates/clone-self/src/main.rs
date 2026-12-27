@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use clone_self::export::export_share;
 use clone_self::judge::{call_judge, JudgeConfig};
+use clone_self::mcp;
 use clone_self::profile::validate_profile;
 use clone_self::report::{judged_report, render_json, render_markdown, rules_only_report, Report};
 use std::fs;
@@ -54,6 +55,12 @@ enum Command {
         /// New or empty output directory for README.md, profile.yaml, and rubric.md.
         #[arg(long)]
         output: PathBuf,
+    },
+    /// Run a local MCP (Model Context Protocol) server over stdio.
+    Mcp {
+        /// Profile directory to serve as the owner's evaluation lens.
+        #[arg(long)]
+        profile: PathBuf,
     },
 }
 
@@ -175,6 +182,14 @@ fn run() -> Result<(), String> {
             for file in files {
                 println!("{}", file.display());
             }
+            Ok(())
+        }
+        Command::Mcp { profile } => {
+            let profile = validate_profile(&profile).map_err(|errors| {
+                format_errors("invalid profile", &profile, &errors)
+            })?;
+            mcp::serve_stdio(&profile)
+                .map_err(|error| format!("MCP server error: {error}"))?;
             Ok(())
         }
     }
