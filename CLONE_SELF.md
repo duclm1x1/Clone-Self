@@ -152,6 +152,12 @@ Quy tắc chính:
 - Có 4 nguồn, 14 bằng chứng, 4 tiêu chí rubric (25/25/30/20), ngưỡng 80/60.
 - Phạm vi: content/brand. Không có dữ liệu về đời sống cá nhân hay MBTI; các miền đó nằm trong `Open questions` và `conflicts.md`, không bị suy diễn.
 
+## Hiệu chỉnh rubric
+
+- Báo cáo đầy đủ: [`docs/calibration/2026-12-27-duc-self-calibration.md`](docs/calibration/2026-12-27-duc-self-calibration.md).
+- Ngày 2026-12-27, smoke test thật với `deepseek-v4.1-flash` qua OpenCode Go trên 3 bài CaloTrack đã duyệt và 1 bài generic negative: kết quả `PASS 83`, `PASS 87`, `REVISE 78`, `REJECT 22`; giữ nguyên ngưỡng `pass 80` / `revise 60`.
+- Báo cáo chỉ chứa số liệu tổng hợp; raw content và token không được đưa vào repo.
+
 ## Tương thích upstream và version
 
 - `package.json` và `SKILL.md` gốc của Distilly giữ `version: "1.0.0"` — không bump khi phát triển Clone-Self.
