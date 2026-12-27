@@ -18,6 +18,7 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 ### Fixed
 
 - Judge validation errors for ungrounded quotes now reference criterion/hard-fail ID and evidence index only; raw model-supplied quote text is no longer echoed in `judge_error`, stdout, or stderr.
+- Added CLI-level regression coverage for rules-only fallback on malformed judge schema (out-of-range, unknown/duplicate/missing criteria, unknown hard-fail) and for `--judge off` ignoring poisoned judge environment variables.
 
 ## [0.2.0] - 2026-12-27
 

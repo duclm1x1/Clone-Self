@@ -460,3 +460,78 @@ fn missing_judge_env_falls_back_without_network() {
     assert!(error.contains("CLONE_SELF_JUDGE_BASE_URL"), "{error}");
     assert!(!String::from_utf8_lossy(&output.stderr).contains("test-key"));
 }
+
+#[test]
+fn malformed_judge_schema_falls_back_to_rules_only() {
+    let baseline = || -> Value {
+        serde_json::from_str(&judge_json([22, 23, 26, 19], PASS_EVIDENCE, json!([]))).unwrap()
+    };
+
+    let mut out_of_range = baseline();
+    out_of_range["criteria"][0]["score"] = json!(99);
+
+    let mut unknown_criterion = baseline();
+    unknown_criterion["criteria"][0]["id"] = json!("mystery");
+
+    let mut duplicate_criterion = baseline();
+    duplicate_criterion["criteria"][1]["id"] = json!("voice");
+
+    let mut missing_criterion = baseline();
+    missing_criterion["criteria"].as_array_mut().unwrap().remove(0);
+
+    let mut unknown_hard_fail = baseline();
+    unknown_hard_fail["hard_fails"] = json!([{
+        "id": "made_up",
+        "reason": "x",
+        "evidence": ["một ý duy nhất"]
+    }]);
+
+    let cases = [
+        ("out-of-range score", out_of_range),
+        ("unknown criterion", unknown_criterion),
+        ("duplicate criterion", duplicate_criterion),
+        ("missing criterion", missing_criterion),
+        ("unknown hard-fail", unknown_hard_fail),
+    ];
+
+    for (label, value) in cases {
+        let (output, _request) = eval_with_judge("content/pass.md", &value.to_string(), 200);
+        let report = report_from(&output);
+        assert_eq!(report["mode"], "rules_only", "{label}: {report}");
+        assert_eq!(report["verdict"], "NEEDS_JUDGE", "{label}: {report}");
+        assert!(report["score"].is_null(), "{label}: {report}");
+        assert!(
+            report["judge_error"].as_str().is_some_and(|error| !error.is_empty()),
+            "{label}: missing judge_error in {report}"
+        );
+        assert_no_key(&output);
+    }
+}
+
+#[test]
+fn judge_off_ignores_poisoned_judge_env() {
+    let output = Command::new(env!("CARGO_BIN_EXE_clone-self"))
+        .args([
+            "eval",
+            &fixture("content/pass.md"),
+            "--profile",
+            &fixture("profile"),
+            "--judge",
+            "off",
+            "--format",
+            "json",
+        ])
+        .env("CLONE_SELF_JUDGE_BASE_URL", "http://127.0.0.1:9/v1")
+        .env("CLONE_SELF_JUDGE_MODEL", "poison-model")
+        .env("CLONE_SELF_JUDGE_API_KEY", "poisoned-key-CLONE-SELF")
+        .env("CLONE_SELF_JUDGE_EXTRA_HEADERS", "not-json")
+        .output()
+        .expect("run clone-self");
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "rules_only");
+    assert_eq!(report["verdict"], "NEEDS_JUDGE");
+    assert!(report["score"].is_null());
+    assert!(report["judge_error"].is_null());
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("poisoned-key-CLONE-SELF"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("poisoned-key-CLONE-SELF"));
+}
