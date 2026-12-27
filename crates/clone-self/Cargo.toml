@@ -1,6 +1,6 @@
 [package]
 name = "clone-self"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "Evidence-grounded self profile validation and content evaluation for Clone-Self"
 license = "MIT"

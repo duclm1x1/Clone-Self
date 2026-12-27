@@ -62,7 +62,7 @@ fn skill_frontmatter_declares_clone_self_version() {
         .split_once("\n---")
         .expect("SKILL.md frontmatter must close");
     assert!(frontmatter.contains("name: clone-self"), "{frontmatter}");
-    assert!(frontmatter.contains("version: \"0.4.0\""), "{frontmatter}");
+    assert!(frontmatter.contains("version: \"0.4.1\""), "{frontmatter}");
     let description = frontmatter
         .lines()
         .find(|line| line.starts_with("description:"))

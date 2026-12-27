@@ -10,11 +10,111 @@ pub const SERVER_NAME: &str = "clone-self";
 pub const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2024-11-05", "2025-03-26", "2025-06-18"];
 
 pub fn negotiate_protocol_version(requested: Option<&str>) -> &'static str {
-    match requested {
-        Some("2025-06-18") => "2025-06-18",
-        Some("2025-03-26") => "2025-03-26",
-        _ => "2024-11-05",
-    }
+    requested
+        .and_then(|version| {
+            SUPPORTED_PROTOCOL_VERSIONS
+                .iter()
+                .copied()
+                .find(|known| *known == version)
+        })
+        .unwrap_or("2024-11-05")
+}
+
+fn lens_output_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "profile": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "slug": {"type": "string"},
+                    "version": {"type": "string"},
+                    "language": {"type": "string"},
+                    "updated": {"type": "string"}
+                }
+            },
+            "scope": {
+                "type": "object",
+                "properties": {
+                    "evidence_entries": {"type": "integer"},
+                    "sources": {"type": "integer"}
+                }
+            },
+            "criteria": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "label": {"type": "string"},
+                        "max": {"type": "integer"}
+                    }
+                }
+            },
+            "thresholds": {
+                "type": "object",
+                "properties": {
+                    "pass": {"type": "integer"},
+                    "revise": {"type": "integer"}
+                }
+            },
+            "hard_fails": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "label": {"type": "string"},
+                        "severity": {"type": "string"}
+                    }
+                }
+            },
+            "checks": {"type": "object"},
+            "rubric_guide": {"type": "string"},
+            "self_md": {"type": "string"},
+            "persona_md": {"type": "string"}
+        },
+        "required": [
+            "profile",
+            "scope",
+            "criteria",
+            "thresholds",
+            "hard_fails",
+            "checks",
+            "rubric_guide",
+            "self_md",
+            "persona_md"
+        ]
+    })
+}
+
+fn report_output_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "schema_version": {"type": "integer"},
+            "mode": {"type": "string"},
+            "profile": {"type": "object"},
+            "content": {"type": "string"},
+            "verdict": {"type": "string"},
+            "score": {"type": ["object", "null"]},
+            "findings": {"type": "array", "items": {"type": "object"}},
+            "stats": {"type": "object"},
+            "judge_error": {"type": ["string", "null"]}
+        },
+        "required": [
+            "schema_version",
+            "mode",
+            "profile",
+            "content",
+            "verdict",
+            "score",
+            "findings",
+            "stats",
+            "judge_error"
+        ]
+    })
 }
 
 fn tool_definitions() -> Vec<Value> {
@@ -26,7 +126,8 @@ fn tool_definitions() -> Vec<Value> {
                 "type": "object",
                 "properties": {},
                 "additionalProperties": false
-            }
+            },
+            "outputSchema": lens_output_schema()
         }),
         json!({
             "name": "evaluate_content",
@@ -48,12 +149,13 @@ fn tool_definitions() -> Vec<Value> {
                         "type": "string",
                         "enum": ["markdown", "json"],
                         "default": "markdown",
-                        "description": "Format of the text content in the tool result; structuredContent always carries the JSON report."
+                        "description": "Format of the primary text content in the tool result; structuredContent always carries the JSON report and Markdown format also includes a second JSON text item."
                     }
                 },
                 "required": ["content"],
                 "additionalProperties": false
-            }
+            },
+            "outputSchema": report_output_schema()
         }),
     ]
 }
@@ -128,6 +230,11 @@ fn evaluate_content_tool(profile: &Profile, arguments: &Value) -> Value {
     let Some(arguments) = arguments.as_object() else {
         return tool_error("Tool arguments must be an object");
     };
+    for key in arguments.keys() {
+        if !matches!(key.as_str(), "content" | "judge" | "format") {
+            return tool_error("Unknown argument");
+        }
+    }
     let content = match arguments.get("content") {
         Some(Value::String(text)) if !text.trim().is_empty() => text.as_str(),
         Some(Value::String(_)) => return tool_error("Argument 'content' must not be empty"),
@@ -157,13 +264,17 @@ fn evaluate_content_tool(profile: &Profile, arguments: &Value) -> Value {
         _ => unreachable!("judge validated above"),
     };
     let structured = serde_json::to_value(&report).unwrap_or(Value::Null);
-    let text = if format == "json" {
-        render_json(&report).unwrap_or_else(|_| "{}".to_string())
+    let mut content_items = Vec::with_capacity(2);
+    if format == "json" {
+        let text = render_json(&report).unwrap_or_else(|_| "{}".to_string());
+        content_items.push(json!({"type": "text", "text": text}));
     } else {
-        render_markdown(&report)
-    };
+        content_items.push(json!({"type": "text", "text": render_markdown(&report)}));
+        let json_text = render_json(&report).unwrap_or_else(|_| "{}".to_string());
+        content_items.push(json!({"type": "text", "text": json_text}));
+    }
     json!({
-        "content": [{"type": "text", "text": text}],
+        "content": content_items,
         "structuredContent": structured,
         "isError": false
     })
@@ -181,11 +292,17 @@ fn handle_tools_call(profile: &Profile, params: &Value) -> Result<Value, (i64, &
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return Err((-32602, "Invalid params: missing tool name"));
     };
-    let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let arguments = match params.get("arguments") {
+        None | Some(Value::Null) => json!({}),
+        Some(value) => value.clone(),
+    };
     match name {
         "get_evaluation_lens" => {
-            if !arguments.is_object() {
+            let Some(object) = arguments.as_object() else {
                 return Ok(tool_error("Tool arguments must be an object"));
+            };
+            if !object.is_empty() {
+                return Ok(tool_error("Unknown argument"));
             }
             Ok(tool_success(evaluation_lens(profile)))
         }
@@ -214,17 +331,10 @@ pub fn handle_request(profile: &Profile, request: &Value) -> Option<Value> {
     };
     let request_id = object.get("id").cloned();
     if object.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
-        return Some(error_response(
-            request_id.unwrap_or(Value::Null),
-            -32600,
-            "Invalid Request",
-        ));
+        return Some(error_response(Value::Null, -32600, "Invalid Request"));
     }
     let Some(method) = object.get("method").and_then(Value::as_str) else {
-        let Some(id) = request_id else {
-            return None;
-        };
-        return Some(error_response(id, -32600, "Invalid Request"));
+        return Some(error_response(Value::Null, -32600, "Invalid Request"));
     };
     let Some(id) = request_id else {
         // Notifications never receive a response.
@@ -330,6 +440,9 @@ mod tests {
         assert_eq!(negotiate_protocol_version(Some("2025-06-18")), "2025-06-18");
         assert_eq!(negotiate_protocol_version(Some("2099-01-01")), "2024-11-05");
         assert_eq!(negotiate_protocol_version(None), "2024-11-05");
+        for version in SUPPORTED_PROTOCOL_VERSIONS {
+            assert_eq!(negotiate_protocol_version(Some(version)), version);
+        }
     }
 
     #[test]
@@ -397,6 +510,26 @@ mod tests {
             .unwrap();
         assert_eq!(lens_tool["inputSchema"]["type"], "object");
         assert_eq!(lens_tool["inputSchema"]["additionalProperties"], false);
+        assert_eq!(lens_tool["outputSchema"]["type"], "object");
+        for field in [
+            "profile",
+            "scope",
+            "criteria",
+            "thresholds",
+            "hard_fails",
+            "checks",
+            "rubric_guide",
+            "self_md",
+            "persona_md",
+        ] {
+            assert!(
+                lens_tool["outputSchema"]["required"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(field)),
+                "lens outputSchema missing {field}"
+            );
+        }
 
         let eval_tool = tools
             .iter()
@@ -411,6 +544,26 @@ mod tests {
         assert_eq!(schema["properties"]["judge"]["default"], "off");
         assert_eq!(schema["properties"]["format"]["enum"], json!(["markdown", "json"]));
         assert_eq!(schema["properties"]["format"]["default"], "markdown");
+        assert_eq!(eval_tool["outputSchema"]["type"], "object");
+        for field in [
+            "schema_version",
+            "mode",
+            "profile",
+            "content",
+            "verdict",
+            "score",
+            "findings",
+            "stats",
+            "judge_error",
+        ] {
+            assert!(
+                eval_tool["outputSchema"]["required"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(field)),
+                "eval outputSchema missing {field}"
+            );
+        }
     }
 
     #[test]
@@ -469,8 +622,13 @@ mod tests {
             assert_eq!(report["verdict"], expected_verdict, "{file}");
             assert_eq!(report["mode"], "rules_only", "{file}");
             assert!(report["score"].is_null(), "{file}");
-            let text = result["content"][0]["text"].as_str().unwrap();
+            let items = result["content"].as_array().expect("content items");
+            assert_eq!(items.len(), 2, "{file}: markdown + JSON text items");
+            let text = items[0]["text"].as_str().unwrap();
             assert!(text.contains(expected_verdict), "{file}: {text}");
+            let json_text = items[1]["text"].as_str().unwrap();
+            let parsed: Value = serde_json::from_str(json_text).expect("second item JSON");
+            assert_eq!(&parsed, report, "{file}: JSON text must match structuredContent");
             if file == "revise.md" {
                 assert!(report["findings"]
                     .as_array()
@@ -499,10 +657,59 @@ mod tests {
         );
         let result = &response["result"];
         assert_eq!(result["isError"], false);
-        let text = result["content"][0]["text"].as_str().unwrap();
+        let items = result["content"].as_array().unwrap();
+        assert_eq!(items.len(), 1, "json format returns one JSON text item");
+        let text = items[0]["text"].as_str().unwrap();
         let parsed: Value = serde_json::from_str(text).expect("JSON text");
         assert_eq!(&parsed, &result["structuredContent"]);
         assert_eq!(parsed["verdict"], "NEEDS_JUDGE");
+    }
+
+    #[test]
+    fn omitted_or_null_arguments_and_schema_enforcement() {
+        let profile = fixture_profile();
+
+        let omitted = request(
+            &profile,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 25,
+                "method": "tools/call",
+                "params": {"name": "get_evaluation_lens"}
+            }),
+        );
+        assert_eq!(omitted["result"]["isError"], false, "{omitted}");
+
+        let null = tools_call(&profile, 25, "get_evaluation_lens", Value::Null);
+        assert_eq!(null["result"]["isError"], false, "{null}");
+
+        for (label, arguments) in [
+            ("extra key", json!({"unexpected": true})),
+            ("non-object", json!("text")),
+        ] {
+            let response = tools_call(&profile, 26, "get_evaluation_lens", arguments);
+            let result = &response["result"];
+            assert_eq!(result["isError"], true, "{label}: {response}");
+            assert!(result["structuredContent"].is_null(), "{label}: {response}");
+        }
+
+        let null_eval = tools_call(&profile, 27, "evaluate_content", Value::Null);
+        assert_eq!(null_eval["result"]["isError"], true);
+        assert!(null_eval["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Missing required argument: content"));
+
+        let unknown_key = tools_call(
+            &profile,
+            28,
+            "evaluate_content",
+            json!({"content": "Nội dung đủ dài.", "SECRET-ARG-KEY": "SECRET-ARG-VALUE"}),
+        );
+        assert_eq!(unknown_key["result"]["isError"], true);
+        let unknown_text = unknown_key["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(unknown_text.contains("Unknown argument"), "{unknown_text}");
+        assert!(!unknown_text.contains("SECRET-ARG"), "{unknown_text}");
     }
 
     #[test]
@@ -544,10 +751,13 @@ mod tests {
         for bad in [
             json!({"jsonrpc": "2.0", "id": 42}),
             json!({"jsonrpc": "2.0", "id": 43, "method": 123}),
+            json!({"jsonrpc": "2.0"}),
+            json!({"jsonrpc": "2.0", "method": 123}),
             json!("not an object"),
         ] {
             let response = handle_request(&profile, &bad).expect("invalid request should respond");
             assert_eq!(response["error"]["code"], -32600, "{bad} -> {response}");
+            assert!(response["id"].is_null(), "{bad} -> {response}");
         }
 
         assert!(handle_line(&profile, "   ").is_none());

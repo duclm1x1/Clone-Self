@@ -2,7 +2,7 @@
 name: clone-self
 description: "Build, update, validate, and use an evidence-grounded self profile and rubric such as Duc-self: self-distill, update the profile, evaluate content against it, and export a share-safe bundle."
 argument-hint: "[create|update|rubric|eval|share] [profile-dir]"
-version: "0.4.0"
+version: "0.4.1"
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash
 ---
@@ -86,7 +86,7 @@ Repo Clone-Self chạy được MCP server local qua stdio:
 clone-self mcp --profile clones/<slug>
 ```
 
-Agent gọi `get_evaluation_lens` để nạp lăng kính đánh giá, rồi `evaluate_content` (`judge: "off" | "llm"`, `format: "markdown" | "json"`). Hướng dẫn cấu hình OpenCode, Claude Desktop và Codex nằm trong `docs/MANUAL_SETUP_CLONE_SELF.md` của repo Clone-Self (mục 6; file này không nằm trong payload Skill `clone-self/` khi cài lẻ). Server chỉ local, không mở cổng mạng; không đưa hồ sơ cá nhân cho agent không tin cậy.
+Agent gọi `get_evaluation_lens` để nạp lăng kính đánh giá (không nhận tham số; `arguments` có thể bỏ trống hoặc `null`), rồi `evaluate_content` (`judge: "off" | "llm"`, `format: "markdown" | "json"`; key lạ bị từ chối). `format:"markdown"` trả 2 text item (Markdown rồi JSON report); `format:"json"` trả 1 JSON item; `structuredContent` luôn là JSON report. Hướng dẫn cấu hình OpenCode, Claude Desktop và Codex, cùng kiểm thử với agent thật, nằm trong `docs/MANUAL_SETUP_CLONE_SELF.md` của repo Clone-Self (mục 6; file này không nằm trong payload Skill `clone-self/` khi cài lẻ). Server chỉ local, không mở cổng mạng; không đưa hồ sơ cá nhân cho agent không tin cậy.
 
 ## Checklist trước khi báo xong
 

@@ -3,7 +3,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -134,7 +134,24 @@ fn run_session(mut command: Command, requests: &[Value]) -> Output {
         }
         stdin.flush().unwrap();
     }
-    child.wait_with_output().expect("wait for mcp server")
+    wait_with_timeout(child, Duration::from_secs(10))
+}
+
+fn wait_with_timeout(mut child: Child, timeout: Duration) -> Output {
+    let start = Instant::now();
+    loop {
+        match child.try_wait().expect("try_wait mcp server") {
+            Some(_) => return child.wait_with_output().expect("wait for mcp server"),
+            None => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    panic!("mcp server did not exit within {timeout:?}");
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
 }
 
 fn responses(output: &Output) -> Vec<Value> {

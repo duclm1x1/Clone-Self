@@ -2,7 +2,9 @@ use serde_json::{json, Value};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 fn fixture(relative: &str) -> String {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -19,6 +21,23 @@ fn parse_responses(stdout: &str) -> Vec<Value> {
         .filter(|line| !line.trim().is_empty())
         .map(|line| serde_json::from_str(line).expect("each stdout line must be JSON"))
         .collect()
+}
+
+fn wait_with_timeout(mut child: Child, timeout: Duration) -> Output {
+    let start = Instant::now();
+    loop {
+        match child.try_wait().expect("try_wait mcp server") {
+            Some(_) => return child.wait_with_output().expect("collect mcp output"),
+            None => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    panic!("mcp server did not exit within {timeout:?}");
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
 }
 
 #[test]
@@ -92,7 +111,7 @@ fn mcp_stdio_serves_protocol_and_tools() {
         stdin.flush().expect("flush stdin");
     }
 
-    let output = child.wait_with_output().expect("wait for mcp server");
+    let output = wait_with_timeout(child, Duration::from_secs(10));
     assert!(
         output.status.success(),
         "mcp server failed: {}",
@@ -138,10 +157,21 @@ fn mcp_stdio_serves_protocol_and_tools() {
         .as_str()
         .unwrap()
         .contains("NEEDS_JUDGE"));
+    let markdown_items = markdown_eval["content"].as_array().unwrap();
+    assert_eq!(
+        markdown_items.len(),
+        2,
+        "markdown format returns Markdown report plus JSON text item"
+    );
+    let markdown_json: Value =
+        serde_json::from_str(markdown_items[1]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(&markdown_json, markdown_report);
 
     let json_eval = &responses[4]["result"];
     assert_eq!(json_eval["isError"], false);
-    let json_text = json_eval["content"][0]["text"].as_str().unwrap();
+    let json_items = json_eval["content"].as_array().unwrap();
+    assert_eq!(json_items.len(), 1, "json format returns one JSON text item");
+    let json_text = json_items[0]["text"].as_str().unwrap();
     let parsed_report: Value = serde_json::from_str(json_text).expect("JSON format text must parse");
     assert_eq!(&parsed_report, &json_eval["structuredContent"]);
     assert_eq!(parsed_report["verdict"], "NEEDS_JUDGE");

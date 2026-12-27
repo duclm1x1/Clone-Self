@@ -107,7 +107,7 @@ Copy-Item "clone-self\templates\self_report.md" "clones\<slug>\sources\self_repo
 schema_version: 1
 name: "Tên hiển thị của clone"
 slug: "my-self"                 # khớp tên thư mục, ^[a-z0-9][a-z0-9-]*$
-owner: "Tên bạn"                # không bắt buộc export
+owner: "Tên bạn"                # không được xuất khi export (Owner không có trong share bundle)
 language: "vi"
 version: "0.1.0"
 updated: "2026-12-27"           # YYYY-MM-DD
@@ -263,6 +263,19 @@ Gateway cần header phụ (ví dụ OpenCode Go):
 {"User-Agent":"opencode/2.6.6","x-opencode-org-id":"<ORG_ID>","x-opencode-session":"clone-self-smoke"}
 ```
 
+Đặt giá trị JSON đó vào `CLONE_SELF_JUDGE_EXTRA_HEADERS` (không đặt được `Authorization` trong biến này):
+
+```bash
+# Git Bash / macOS
+export CLONE_SELF_JUDGE_EXTRA_HEADERS='{"User-Agent":"opencode/2.6.6","x-opencode-org-id":"<ORG_ID>","x-opencode-session":"clone-self-smoke"}'
+```
+
+```powershell
+# PowerShell
+$env:CLONE_SELF_JUDGE_EXTRA_HEADERS = '{"User-Agent":"opencode/2.6.6","x-opencode-org-id":"<ORG_ID>","x-opencode-session":"clone-self-smoke"}'
+```
+
+- `CLONE_SELF_JUDGE_EXTRA_HEADERS` là JSON object một dòng; tên header và giá trị phải là ASCII in được, `Authorization` bị từ chối để không ghi đè Bearer key.
 - Judge trả JSON `{criteria:[{id,score,reason,evidence}], hard_fails:[...]}`.
 - Rust kiểm tra đủ/không trùng tiêu chí, điểm trong `0..=max`, lý do/evidence không rỗng, **quote phải có trong bài** (bỏ qua khác biệt hoa/thường và khoảng trắng), hard-fail id phải có trong rubric; sau đó tự tính tổng từ trọng số.
 - Mọi lỗi judge (thiếu env, mạng, HTTP, JSON, schema, quote bịa) → cảnh báo trên stderr và fallback báo cáo rule-only với `judge_error`; lệnh vẫn exit 0. `judge_error` không chép quote/header/URL.
@@ -273,7 +286,7 @@ Gateway cần header phụ (ví dụ OpenCode Go):
 - `verdict`: `PASS` / `REVISE` / `REJECT` / `NEEDS_JUDGE`.
 - `mode`: `rules_only` hoặc `llm_judge`.
 - `score`: `null` khi rule-only; khi có judge gồm `total`, `max`, `criteria`.
-- `findings`: hard-fail/cảnh báo, có `line`/`quote` nếu từ rule.
+- `findings`: hard-fail/cảnh báo. `line` chỉ có ở rule finding khi rule xác định được dòng (pattern match); `quote` có ở cả rule finding và judge finding (trích đoạn trong bài), có thể vắng nếu không có trích đoạn.
 - `stats`: ký tự, từ, câu, đoạn, độ dài câu trung bình, emoji.
 - `judge_error`: lý do fallback (nếu có).
 
@@ -287,8 +300,10 @@ Clone-Self có **MCP server stdio** local: agent khởi chạy tiến trình `<B
 
 | Tool | Việc làm |
 |---|---|
-| `get_evaluation_lens` | Trả metadata hồ sơ (không owner), tiêu chí, ngưỡng, hard-fail (id/nhãn/mức, không regex), checks, `self.md`, `persona.md`, `rubric_guide`, số nguồn/bằng chứng. Dùng để agent hiểu bạn đánh giá thế nào. |
-| `evaluate_content` | Nhận `content` (bắt buộc), `judge` (`off` mặc định hoặc `llm`), `format` (`markdown` mặc định hoặc `json`). Trả báo cáo y như CLI, kèm `structuredContent` là JSON report. |
+| `get_evaluation_lens` | Trả metadata hồ sơ (không owner), tiêu chí, ngưỡng, hard-fail (id/nhãn/mức, không regex), checks, `self.md`, `persona.md`, `rubric_guide`, số nguồn/bằng chứng. Dùng để agent hiểu bạn đánh giá thế nào. Không nhận tham số (bỏ trống `arguments` hoặc `arguments:null` đều được; gửi key khác → tool error `Unknown argument`). |
+| `evaluate_content` | Nhận `content` (bắt buộc), `judge` (`off` mặc định hoặc `llm`), `format` (`markdown` mặc định hoặc `json`). Key lạ hoặc sai kiểu → tool error `isError:true` (không echo giá trị). Mọi kết quả thành công có `structuredContent` là JSON report đúng `outputSchema`. `format:"markdown"` trả **2 text item**: Markdown report + JSON report; `format:"json"` trả **1 text item** JSON. Bỏ trống/`null` `arguments` được coi là `{}` nên thiếu `content` → tool error. |
+
+Cả hai tool đều khai báo `inputSchema` (`additionalProperties:false`) và `outputSchema` trong `tools/list`. Request JSON-RPC sai (thiếu/sai `method`, sai `jsonrpc`, không phải object) trả `-32600` với `id:null`; notification hợp lệ (có `method`, không có `id`) không nhận phản hồi.
 
 ### 6.2 OpenCode
 
@@ -392,15 +407,35 @@ Chạy:
 <BINARY> mcp --profile clones/<slug> < mcp-test.jsonl
 ```
 
-PowerShell:
+PowerShell (khuyến nghị dùng pwsh 7; đặt UTF-8 để tiếng Việt qua pipe không lỗi):
 
 ```powershell
-Get-Content mcp-test.jsonl | & <BINARY> mcp --profile "clones\<slug>"
+$OutputEncoding = [Text.UTF8Encoding]::new()
+Get-Content mcp-test.jsonl -Encoding utf8 | & <BINARY> mcp --profile "clones\<slug>"
 ```
 
-Kỳ vọng: stdout chỉ có các dòng JSON phản hồi cho id 1, 2, 3, 4 (notification không phản hồi); stderr rỗng. Server thoát khi stdin đóng (EOF).
+Kỳ vọng: stdout chỉ có các dòng JSON phản hồi cho id 1, 2, 3, 4 (notification không phản hồi); stderr rỗng. Server thoát khi stdin đóng (EOF). Với id 4, `content` có 2 item (Markdown rồi JSON); `structuredContent` luôn là JSON report.
 
-### 6.6 Prompt mẫu cho agent
+### 6.6 Kiểm thử MCP với agent thật (OpenCode)
+
+Ngoài test giao thức bằng pipe ở trên, nên thử một agent thật gọi tool. Các bước dưới đây không sửa gì trong repo:
+
+1. Tạo thư mục tạm ngoài repo, ví dụ `%TEMP%\clone-self-agent-demo`, và tạo `opencode.json` theo mẫu 6.2 với đường dẫn **tuyệt đối** tới `<BINARY>` và tới `clones\<slug>`; dùng `protocol:"legacy"`, `codemode:false`. Không cần khối `environment` nếu chỉ thử `judge:"off"`.
+2. Mở terminal tại thư mục tạm đó (để OpenCode đọc config), kiểm tra kết nối. Bản OpenCode CLI có thể chỉ liệt kê MCP global ở lệnh sau; nếu nó báo “No MCP servers configured” dù config đúng, bỏ qua và xác nhận bằng bước 3:
+
+```bash
+opencode mcp list
+```
+
+3. Chạy một prompt thật để agent gọi cả hai tool (tuỳ phiên bản OpenCode, dùng `--standalone --auto` để không sửa file):
+
+```bash
+opencode run --standalone --auto "Dùng MCP server clone-self: gọi get_evaluation_lens một lần, rồi gọi evaluate_content với nội dung 'Đây là bài thử nghiệm ngắn để kiểm tra verdict.' judge=off format=json. Trả lời ngắn gọn verdict, profile slug, score và tên tool đã gọi."
+```
+
+Kỳ vọng: agent gọi được `clone-self_get_evaluation_lens` và `clone-self_evaluate_content`, báo profile `duc-self` (với hồ sơ Duc-self), verdict rules-only (`REVISE` với bài mẫu ngắn do rule `min_words`/`action markers`; `NEEDS_JUDGE` nếu bài không có finding), `score:null`; không có file nào trong repo bị thay đổi. Để thấy log kết nối, thêm `--print-logs --log-level debug` và tìm dòng `mcp connected` với `server=clone-self tools=2`. Nếu agent không thấy tool, xem hàng “OpenCode không kết nối MCP” ở mục 9.
+
+### 6.7 Prompt mẫu cho agent
 
 ```text
 Hãy dùng MCP server clone-self. Trước tiên gọi get_evaluation_lens để nạp lăng kính
@@ -410,7 +445,7 @@ với judge="llm" (hoặc "off" nếu tôi yêu cầu chỉ kiểm rule). Giải
 hãy nói rõ báo cáo đang là rule-only.
 ```
 
-### 6.7 Bảo mật MCP
+### 6.8 Bảo mật MCP
 
 - Server chỉ chạy local qua stdio, không mở port. Không expose ra Internet khi chưa có lớp xác thực.
 - `get_evaluation_lens` trả `self.md`/`persona.md` cho agent đang kết nối. Chỉ dùng agent tin cậy.
@@ -456,7 +491,7 @@ Agent có thể hỗ trợ qua Skill `clone-self/SKILL.md` và các prompt trong
 |---|---|---|
 | `missing or unreadable required file …` | Thiếu 1 trong 7 file gốc hoặc sai thư mục `--profile` | Chép đủ template vào `clones/<slug>/`; kiểm tra đường dẫn |
 | `criteria max points must sum to 100` | Trọng số cộng không bằng 100 | Sửa `max` trong `rubric.md`; mặc định 25/25/30/20 |
-| `invalid regex` | Pattern sai cú pháp | Sửa pattern; hoặc để `patterns: []` nếu muốn judge tự bắt |
+| `is not a valid regex` | Pattern sai cú pháp | Sửa pattern; hoặc để `patterns: []` nếu muốn judge tự bắt |
 | `unknown evidence reference [E#]` | `[E#]` không có trong `evidence.md` | Thêm entry `E#` hoặc sửa tham chiếu |
 | `secret-like content detected in …` | File chứa chuỗi giống token/key | Xoá secret khỏi hồ sơ; không commit; dùng biến môi trường |
 | Build Windows lỗi `dlltool.exe`/`gcc.exe` not found | Thiếu MinGW trên `PATH` | Cài WinLibs/MSYS2, thêm thư mục `bin` chứa `gcc`, `dlltool` vào `PATH`, mở terminal mới |
@@ -489,3 +524,4 @@ Agent có thể hỗ trợ qua Skill `clone-self/SKILL.md` và các prompt trong
 - Calibration report: [`docs/calibration/2026-12-27-duc-self-calibration.md`](calibration/2026-12-27-duc-self-calibration.md)
 - Thiết kế gốc: [`docs/superpowers/specs/2026-12-27-clone-self-design.md`](superpowers/specs/2026-12-27-clone-self-design.md)
 - Kế hoạch v1.2 MCP: [`docs/superpowers/plans/2026-12-27-clone-self-v1.2-mcp.md`](superpowers/plans/2026-12-27-clone-self-v1.2-mcp.md)
+- Kế hoạch v0.4.1 hardening: [`docs/superpowers/plans/2026-12-27-clone-self-v0.4.1-hardening.md`](superpowers/plans/2026-12-27-clone-self-v0.4.1-hardening.md)

@@ -7,6 +7,21 @@ and Clone-Self follows [Semantic Versioning](https://semver.org/).
 Clone-Self versions are independent from the upstream Distilly version pinned in
 `package.json` and `SKILL.md`. Upstream version fields are left untouched.
 
+## [0.4.1] - 2026-12-27
+
+### Changed
+
+- MCP tool definitions now declare `outputSchema` for both tools; `evaluate_content` with `format:"markdown"` returns two text items (Markdown report then JSON report) while `structuredContent` remains the JSON report matching `outputSchema`, and `format:"json"` returns one JSON text item.
+- MCP protocol negotiation now reads `SUPPORTED_PROTOCOL_VERSIONS` instead of duplicating the list.
+- MCP stdio integration tests use bounded waits with kill-on-timeout instead of blocking forever on a hung server.
+- Setup manual documents `arguments` omission/null handling, `additionalProperties:false` tool errors, markdown/json text item shapes, UTF-8 PowerShell piping, `CLONE_SELF_JUDGE_EXTRA_HEADERS` env examples for Bash/PowerShell, `owner` export exclusion, real-agent OpenCode MCP smoke test, exact `is not a valid regex` error text, and `line` vs `quote` semantics for findings.
+- Bumped Clone-Self to `0.4.1` (`VERSION`, `crates/clone-self/Cargo.toml`, `Cargo.lock`, `clone-self/SKILL.md`, `tests/skill_assets.rs`); upstream Distilly metadata stays `1.0.0`.
+
+### Fixed
+
+- MCP `tools/call` treats omitted or `null` `arguments` as `{}` for both tools and enforces `additionalProperties:false`: `get_evaluation_lens` rejects extra keys and `evaluate_content` rejects keys outside `content`, `judge`, `format` with a generic tool error that never echoes argument names or values.
+- MCP invalid requests without a valid `method` or with a non-object shape now return JSON-RPC `-32600` with `id:null` even when `id` is absent; valid notifications still produce no response (and blank lines are still ignored).
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

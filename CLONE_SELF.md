@@ -24,7 +24,7 @@ Clone-Self/
 ├── SKILL.md                        # Distilly upstream; có thêm một dòng route sang Clone-Self
 ├── README.md                       # README gốc của Distilly; thêm một blockquote Clone-Self
 ├── CHANGELOG.md                    # lịch sử thay đổi của Clone-Self
-├── VERSION                         # version của Clone-Self (hiện 0.4.0)
+├── VERSION                         # version của Clone-Self (hiện 0.4.1)
 ├── CLONE_SELF.md                   # tài liệu này
 ├── clone-self/                     # Agent Skill thuần Markdown
 │   ├── SKILL.md                    # name: clone-self
@@ -87,9 +87,10 @@ clone-self mcp --profile clones/<slug>
 ```
 
 - Transport: **stdio**, JSON-RPC 2.0 xuống dòng; stdout chỉ chứa protocol, EOF thoát 0, profile lỗi thoát khác 0. Không mở cổng mạng.
-- Tool `get_evaluation_lens`: metadata hồ sơ (không owner), tiêu chí, ngưỡng, hard-fail (không regex), checks, `self.md`, `persona.md`, `rubric_guide`, số nguồn/bằng chứng.
-- Tool `evaluate_content`: `{content, judge?: "off"|"llm", format?: "markdown"|"json"}` → báo cáo y như CLI + `structuredContent` là JSON report.
-- Cấu hình OpenCode (`mcp.servers`, `protocol: "legacy"`, `codemode: false`), Claude Desktop/generic `mcpServers`, Codex `[mcp_servers.clone-self]`, prompt mẫu và lưu ý bảo mật: xem [Manual mục 6](docs/MANUAL_SETUP_CLONE_SELF.md#6-kết-nối-mcp-cho-agent).
+- Tool `get_evaluation_lens`: metadata hồ sơ (không owner), tiêu chí, ngưỡng, hard-fail (không regex), checks, `self.md`, `persona.md`, `rubric_guide`, số nguồn/bằng chứng. Không nhận tham số (`arguments` bỏ trống hoặc `null` được coi là `{}`).
+- Tool `evaluate_content`: `{content, judge?: "off"|"llm", format?: "markdown"|"json"}` → tool error nếu key lạ/sai kiểu; thành công luôn có `structuredContent` là JSON report theo `outputSchema`. `markdown` trả 2 text item (Markdown + JSON report), `json` trả 1 text item JSON.
+- Request JSON-RPC sai (thiếu/sai `method`, sai `jsonrpc`, không phải object) trả `-32600` với `id:null`; notification hợp lệ không nhận phản hồi.
+- Cấu hình OpenCode (`mcp.servers`, `protocol: "legacy"`, `codemode: false`), Claude Desktop/generic `mcpServers`, Codex `[mcp_servers.clone-self]`, prompt mẫu, kiểm thử bằng agent thật và lưu ý bảo mật: xem [Manual mục 6](docs/MANUAL_SETUP_CLONE_SELF.md#6-kết-nối-mcp-cho-agent).
 
 ## Verdict và cách chấm
 
@@ -181,7 +182,7 @@ Quy tắc chính:
 ## Tương thích upstream và version
 
 - `package.json` và `SKILL.md` gốc của Distilly giữ `version: "1.0.0"` — không bump khi phát triển Clone-Self.
-- Clone-Self có version riêng: `VERSION` và `crates/clone-self/Cargo.toml` (hiện `0.4.0`), ghi trong `CHANGELOG.md`.
+- Clone-Self có version riêng: `VERSION` và `crates/clone-self/Cargo.toml` (hiện `0.4.1`), ghi trong `CHANGELOG.md`.
 - Remote: `origin` là fork `duclm1x1/Clone-Self`, `upstream` là `titanwings/distilly` (nhánh mặc định `dot-skill`).
 - Không sửa `tools/` Python của upstream; chỉ thêm một dòng route trong `SKILL.md` và blockquote trong `README.md`.
 
