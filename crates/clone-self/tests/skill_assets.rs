@@ -17,7 +17,7 @@ fn skill_root() -> PathBuf {
     repo_root().join("clone-self")
 }
 
-const REQUIRED: [&str; 13] = [
+const REQUIRED: [&str; 14] = [
     "SKILL.md",
     "prompts/self_intake.md",
     "prompts/self_analyzer.md",
@@ -31,6 +31,7 @@ const REQUIRED: [&str; 13] = [
     "templates/evidence.md",
     "templates/conflicts.md",
     "templates/corrections.md",
+    "templates/self_report.md",
 ];
 
 fn read_required(relative: &str) -> String {
@@ -82,6 +83,7 @@ fn skill_frontmatter_declares_clone_self_version() {
         "prompts/mental_models.md",
         "prompts/rubric_builder.md",
         "prompts/correction_handler.md",
+        "templates/self_report.md",
         "NEEDS_JUDGE",
         "clones/",
     ] {
@@ -158,6 +160,8 @@ fn prompts_cover_required_self_distill_guidance() {
         "offline",
         "needs_judge",
         "changelog",
+        "self-report",
+        "mbti",
     ] {
         assert!(lower.contains(keyword), "prompts missing keyword {keyword:?}");
     }
@@ -181,7 +185,10 @@ fn filled_templates_validate_as_a_profile() {
         ("{{UPDATED}}", "2026-12-27"),
         ("{{VISIBILITY}}", "local"),
     ];
-    for relative in REQUIRED.iter().filter(|path| path.starts_with("templates/")) {
+    for relative in REQUIRED
+        .iter()
+        .filter(|path| path.starts_with("templates/") && !path.ends_with("self_report.md"))
+    {
         let name = relative.strip_prefix("templates/").unwrap();
         let mut text = read_required(relative);
         for (from, to) in replacements {
@@ -189,12 +196,32 @@ fn filled_templates_validate_as_a_profile() {
         }
         fs::write(temp.path().join(name), text).unwrap();
     }
+    assert!(!temp.path().join("self_report.md").exists());
 
     let profile = validate_profile(temp.path()).expect("filled templates must validate");
     assert_eq!(profile.meta.slug, "demo-self");
     assert_eq!(profile.rubric.criteria.len(), 4);
     assert!(!profile.evidence_index.sources.is_empty());
     assert!(!profile.evidence_index.evidence.is_empty());
+}
+
+#[test]
+fn self_report_template_is_optional_and_never_infers_mbti() {
+    let template = read_required("templates/self_report.md");
+    for expected in [
+        "## Thông tin tự khai",
+        "## MBTI (self-report, không bắt buộc)",
+        "## Giá trị và động lực",
+        "## Giọng viết ngoài thương hiệu",
+        "## Điều không muốn hồ sơ đại diện",
+        "## Ghi chú về nguồn",
+        "MBTI",
+        "self-report",
+        "không bắt buộc",
+        "không suy diễn",
+    ] {
+        assert!(template.contains(expected), "self_report.md missing {expected:?}");
+    }
 }
 
 #[test]

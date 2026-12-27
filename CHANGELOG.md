@@ -13,6 +13,7 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 
 - Optional `CLONE_SELF_JUDGE_EXTRA_HEADERS` JSON env for OpenAI-compatible gateways that require routing headers; it rejects `Authorization` overrides, invalid names, empty/non-string values, and control characters, and never echoes header values.
 - Unit tests for extra-header parsing and CLI tests for custom headers plus canonical `Authorization`.
+- Optional `templates/self_report.md` for owner self-disclosure (values, voice outside work, and self-reported MBTI only); saved as a local source note under `clones/<slug>/sources/`, never required for validation and never inferred.
 
 ### Fixed
 

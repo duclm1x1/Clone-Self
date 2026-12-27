@@ -43,11 +43,12 @@ Skill này tạo và dùng một **hồ sơ về chính chủ sở hữu** (self
 ## Tạo hồ sơ mới
 
 1. Đọc `{clone_self_skill_root}/prompts/self_intake.md`; thực hiện bước discover nguồn và hỏi consent trước khi đọc.
-2. Đọc `{clone_self_skill_root}/prompts/self_analyzer.md`; tạo nháp `profile.yaml`, `self.md`, `persona.md`, `evidence.md`, `conflicts.md`, `corrections.md` cùng `rubric.md` theo bước 4.
-3. Đọc `{clone_self_skill_root}/prompts/mental_models.md`; chỉ giữ mental model đạt kiểm tra; ghi honesty boundaries.
-4. Đọc `{clone_self_skill_root}/prompts/rubric_builder.md`; tạo `rubric.md` (mặc định 25/25/30/20; pass 80, revise 60).
-5. Hiển thị toàn bộ nháp cho người dùng, áp dụng correction, rồi mới ghi vào `clones/<slug>/` (7 file). Chạy `clone-self validate --profile clones/<slug>`.
-6. Báo cáo: đường dẫn hồ sơ, số nguồn/bằng chứng, giới hạn đã biết, câu hỏi còn mở.
+2. Tuỳ chọn: đưa `{clone_self_skill_root}/templates/self_report.md` cho người dùng điền nếu họ muốn tự khai giá trị/giọng/MBTI. Lưu bản đã điền ở `clones/<slug>/sources/self_report.md` (không bắt buộc, không phải một trong 7 file hồ sơ); nếu dùng thì ghi thành nguồn `S#` trong `evidence.md`. Không suy diễn MBTI từ chữ viết.
+3. Đọc `{clone_self_skill_root}/prompts/self_analyzer.md`; tạo nháp `profile.yaml`, `self.md`, `persona.md`, `evidence.md`, `conflicts.md`, `corrections.md` cùng `rubric.md` theo bước 5.
+4. Đọc `{clone_self_skill_root}/prompts/mental_models.md`; chỉ giữ mental model đạt kiểm tra; ghi honesty boundaries.
+5. Đọc `{clone_self_skill_root}/prompts/rubric_builder.md`; tạo `rubric.md` (mặc định 25/25/30/20; pass 80, revise 60).
+6. Hiển thị toàn bộ nháp cho người dùng, áp dụng correction, rồi mới ghi vào `clones/<slug>/` (7 file). Chạy `clone-self validate --profile clones/<slug>`.
+7. Báo cáo: đường dẫn hồ sơ, số nguồn/bằng chứng, giới hạn đã biết, câu hỏi còn mở.
 
 ## Chấm content
 
@@ -57,7 +58,7 @@ Skill này tạo và dùng một **hồ sơ về chính chủ sở hữu** (self
    clone-self eval <content.md> --profile <profile-dir> --judge off
    ```
    Ghi rõ: `REJECT` nếu có finding `critical`; `REVISE` nếu có finding `warning`; `NEEDS_JUDGE` nếu rule sạch nhưng chưa chấm ngữ nghĩa; `score = null` trong mọi trường hợp offline.
-3. **Có semantic judge (tuỳ chọn):** cần `CLONE_SELF_JUDGE_BASE_URL`, `CLONE_SELF_JUDGE_MODEL`, có thể có `CLONE_SELF_JUDGE_API_KEY`, `CLONE_SELF_JUDGE_TIMEOUT_SECS` (mặc định 60). Không hỏi hoặc in giá trị key; người dùng tự đặt biến môi trường. Chạy:
+3. **Có semantic judge (tuỳ chọn):** cần `CLONE_SELF_JUDGE_BASE_URL`, `CLONE_SELF_JUDGE_MODEL`, có thể có `CLONE_SELF_JUDGE_API_KEY`, `CLONE_SELF_JUDGE_TIMEOUT_SECS` (mặc định 60), `CLONE_SELF_JUDGE_EXTRA_HEADERS` (JSON object header phụ; không được đặt `Authorization`, không in giá trị). Không hỏi hoặc in giá trị key; người dùng tự đặt biến môi trường. Chạy:
    ```bash
    clone-self eval <content.md> --profile <profile-dir> --judge llm
    ```
@@ -83,5 +84,6 @@ clone-self export --profile <profile-dir> --share --output <thu-muc-moi-hoac-ron
 - [ ] `clone-self validate --profile <dir>` trả `OK`.
 - [ ] `self.md` và `persona.md` có `[E#]`; `evidence.md` có Source/Level/Confidence hợp lệ.
 - [ ] `conflicts.md` và `corrections.md` đã được cập nhật nếu có thay đổi.
+- [ ] Nếu dùng `templates/self_report.md`: file nằm ở `clones/<slug>/sources/self_report.md`, không nằm trong 7 file gốc; MBTI chỉ ghi khi người dùng tự khai, không suy diễn.
 - [ ] Không có secret, raw chat, dữ liệu cá nhân ngoài phạm vi trong file được ghi.
 - [ ] Nếu sửa code/docs của repo: `VERSION` khớp `crates/clone-self/Cargo.toml`, `CHANGELOG.md` đã cập nhật, `package.json` và `SKILL.md` gốc của Distilly vẫn giữ version upstream.

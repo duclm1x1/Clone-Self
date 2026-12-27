@@ -34,6 +34,7 @@ Quy ước:
 - **Confidence:** `high` khi nhiều nguồn độc lập hoặc chính chủ xác nhận; `medium` khi một nguồn rõ nhưng đơn lẻ; `low` khi chỉ là `impression`/`inferred` hoặc nguồn mơ hồ.
 - Không đưa secret, nguyên văn chat dài, dữ liệu người khác chưa ẩn danh vào `evidence.md`.
 - Không bịa ID hoặc nguồn. Nếu chưa có bằng chứng, đừng tạo claim.
+- Nếu có `clones/<slug>/sources/self_report.md` (từ `templates/self_report.md`), ghi thành một nguồn `S#` riêng với `Level: verbatim` hoặc `artifact` và `Confidence: medium`; chỉ dùng đúng những gì chính chủ viết, không suy diễn thêm. MBTI nếu được tự khai chỉ là một dữ kiện self-report, không phải căn cứ để bịa các nét tính cách khác.
 
 ## 2. Viết `self.md` (con người và giới hạn)
 

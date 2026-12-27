@@ -34,11 +34,12 @@ Hỏi theo nhóm, không hỏi máy móc:
 4. Giọng của bạn: xưng hô, nhịp câu, từ hay dùng, từ cấm, mức emoji, thói quen mở/kết.
 5. Điều bạn muốn người đọc cảm thấy sau khi đọc; điều bạn tuyệt đối không muốn bị hiểu nhầm.
 6. Miền nào bạn muốn hồ sơ **không** đại diện (ví dụ chỉ content, không đời sống cá nhân)?
-7. MBTI hoặc nhãn tính cách: chỉ ghi nếu chính người dùng nêu rõ; ghi là self-report, không suy ra từ chữ viết. Nếu không có, để trong `Open questions`.
+7. Self-report (tuỳ chọn): nếu người dùng muốn tự khai, đưa `templates/self_report.md` để điền và lưu ở `clones/<slug>/sources/self_report.md`. MBTI hoặc nhãn tính cách chỉ ghi nếu chính người dùng nêu rõ trong self-report hoặc câu trả lời; ghi là self-report, không suy ra từ chữ viết. Nếu không có, để trong `Open questions`.
 
 ## 4. Kết thúc intake
 
 - Tóm tắt các nguồn đã đọc và điều học được trong 5–8 dòng; nêu rõ miền nào còn thiếu.
 - Đề xuất slug (chữ thường, số, dấu gạch ngang) và nơi ghi `clones/<slug>/`.
+- Nếu có `sources/self_report.md`, coi đó là một nguồn tự khai (`S#`) và trích dẫn như mọi nguồn khác; không suy diễn thêm từ file này.
 - Chuyển sang `self_analyzer.md` để dựng `self.md` + `persona.md` + `evidence.md` + `conflicts.md`, rồi `mental_models.md` và `rubric_builder.md`.
 - Chưa ghi file hồ sơ cho đến khi người dùng xem nháp và đồng ý.
