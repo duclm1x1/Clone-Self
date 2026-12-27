@@ -196,6 +196,54 @@ fn rubric_without_patterns_still_exports() {
     assert!(readme.contains("Giọng") && readme.contains("Suy nghĩ"), "{readme}");
 }
 
+fn profile_with_rubric_suffix(suffix: &str) -> (tempfile::TempDir, PathBuf) {
+    let temp = tempdir().unwrap();
+    let profile = temp.path().join("profile");
+    copy_profile(Path::new(&fixture("profile")), &profile);
+    let rubric = fs::read_to_string(profile.join("rubric.md")).unwrap();
+    fs::write(profile.join("rubric.md"), format!("{rubric}\n{suffix}\n")).unwrap();
+    (temp, profile)
+}
+
+#[test]
+fn export_refuses_owner_name_in_rubric_body() {
+    let (temp, profile) = profile_with_rubric_suffix("Người phụ trách: Demo Owner");
+    let share = temp.path().join("share");
+    let output = export(profile.to_str().unwrap(), &share, true);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("rubric.md"), "{stderr}");
+    assert!(stderr.contains("owner"), "{stderr}");
+    assert!(!stderr.contains("Demo Owner"), "owner name must not be echoed: {stderr}");
+    assert!(!share.exists(), "nothing should be written on refusal");
+}
+
+#[test]
+fn export_refuses_source_path_in_rubric_body() {
+    let (temp, profile) = profile_with_rubric_suffix(r"Nguồn: C:\private\demo-notes.md");
+    let share = temp.path().join("share");
+    let output = export(profile.to_str().unwrap(), &share, true);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("rubric.md"), "{stderr}");
+    assert!(stderr.contains("source path"), "{stderr}");
+    assert!(!stderr.contains(r"C:\private"), "source path must not be echoed: {stderr}");
+    assert!(!share.exists(), "nothing should be written on refusal");
+}
+
+#[test]
+fn export_refuses_private_sentinel_in_rubric_body() {
+    let (temp, profile) = profile_with_rubric_suffix("PRIVATE-SENTINEL-DO-NOT-EXPORT");
+    let share = temp.path().join("share");
+    let output = export(profile.to_str().unwrap(), &share, true);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("rubric.md"), "{stderr}");
+    assert!(stderr.contains("sentinel"), "{stderr}");
+    assert!(!stderr.contains("PRIVATE-SENTINEL"), "sentinel must not be echoed: {stderr}");
+    assert!(!share.exists(), "nothing should be written on refusal");
+}
+
 #[test]
 fn export_refuses_secret_like_rubric_without_echoing_it() {
     let temp = tempdir().unwrap();

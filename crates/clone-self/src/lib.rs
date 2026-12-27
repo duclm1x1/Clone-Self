@@ -6,3 +6,4 @@ pub mod profile;
 pub mod report;
 pub mod rubric;
 pub mod rules;
+pub mod sensitive;

@@ -104,6 +104,67 @@ fn build_readme(profile: &Profile) -> String {
     output
 }
 
+fn source_paths_from_evidence(evidence_md: &str) -> Vec<String> {
+    let mut in_sources = false;
+    let mut paths = Vec::new();
+    for raw_line in evidence_md.lines() {
+        let line = raw_line.trim();
+        if let Some(heading) = line.strip_prefix("## ") {
+            in_sources = heading.to_lowercase().contains("sources");
+            continue;
+        }
+        if !in_sources {
+            continue;
+        }
+        let field = line
+            .strip_prefix("- ")
+            .or_else(|| line.strip_prefix("* "));
+        if let Some(field) = field {
+            if let Some((key, value)) = field.split_once(':') {
+                if key.trim().eq_ignore_ascii_case("path") {
+                    let value = value.trim();
+                    if value.len() >= 3 {
+                        paths.push(value.to_lowercase());
+                    }
+                }
+            }
+        }
+    }
+    paths
+}
+
+fn export_violation(
+    content: &str,
+    profile: &Profile,
+    source_paths: &[String],
+) -> Option<&'static str> {
+    if !find_secret_patterns(content).is_empty() {
+        return Some("secret-like content");
+    }
+    let lower = content.to_lowercase();
+    if let Some(owner) = profile
+        .meta
+        .owner
+        .as_deref()
+        .map(str::trim)
+        .filter(|owner| !owner.is_empty())
+    {
+        if lower.contains(&owner.to_lowercase()) {
+            return Some("a private owner name");
+        }
+    }
+    if lower.contains("private-sentinel")
+        || lower.contains("do-not-export")
+        || lower.contains("do not export")
+    {
+        return Some("a private sentinel");
+    }
+    if source_paths.iter().any(|path| lower.contains(path)) {
+        return Some("a private source path");
+    }
+    None
+}
+
 pub fn export_share(profile: &Profile, output_dir: &Path) -> Result<Vec<PathBuf>, Vec<String>> {
     if output_dir.exists() {
         if !output_dir.is_dir() {
@@ -147,14 +208,15 @@ pub fn export_share(profile: &Profile, output_dir: &Path) -> Result<Vec<PathBuf>
     let rubric_md = profile.rubric_md.clone();
 
     let mut errors = Vec::new();
+    let source_paths = source_paths_from_evidence(&profile.evidence_md);
     for (name, content) in [
         ("README.md", readme.as_str()),
         ("profile.yaml", profile_yaml.as_str()),
         ("rubric.md", rubric_md.as_str()),
     ] {
-        if !find_secret_patterns(content).is_empty() {
+        if let Some(violation) = export_violation(content, profile, &source_paths) {
             errors.push(format!(
-                "refusing to export: secret-like content detected in {name}"
+                "refusing to export: {name} contains {violation}"
             ));
         }
     }

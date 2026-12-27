@@ -262,6 +262,56 @@ fn secret_like_content_is_rejected_without_echo() {
 }
 
 #[test]
+fn secret_in_rubric_regex_is_not_echoed() {
+    let dir = MixedDir::new();
+    let secret = format!("sk-{}", "r".repeat(24));
+    dir.replace_rubric(
+        "'(?i)\\b(sốc|bí mật)\\b'",
+        &format!("'{secret}('"),
+    );
+    let errors = dir.errors();
+    let joined = errors.join("\n");
+    assert!(joined.contains("secret-like"), "{joined}");
+    assert!(joined.contains("regex"), "{joined}");
+    assert!(!joined.contains(&secret), "secret echoed in errors: {joined}");
+}
+
+#[test]
+fn secret_in_profile_fields_is_not_echoed() {
+    let dir = MixedDir::new();
+    let secret = format!("sk-{}", "p".repeat(24));
+    let profile_yaml = fs::read_to_string(dir.0.path().join("profile.yaml"))
+        .unwrap()
+        .replace("slug: \"demo-self\"", &format!("slug: \"{secret}!\""));
+    fs::write(dir.0.path().join("profile.yaml"), profile_yaml).unwrap();
+
+    let errors = dir.errors();
+    let joined = errors.join("\n");
+    assert!(joined.contains("slug"), "{joined}");
+    assert!(joined.contains("secret-like"), "{joined}");
+    assert!(!joined.contains(&secret), "secret echoed in errors: {joined}");
+}
+
+#[test]
+fn secret_in_evidence_fields_is_not_echoed() {
+    let dir = MixedDir::new();
+    let secret = format!("sk-{}", "e".repeat(24));
+    let evidence = EVIDENCE_MD
+        .replacen("- Level: artifact", &format!("- Level: {secret}"), 1)
+        .replacen("- Source: S1", &format!("- Source: {secret}"), 1);
+    fs::write(dir.0.path().join("evidence.md"), evidence).unwrap();
+
+    let errors = dir.errors();
+    let joined = errors.join("\n");
+    assert!(
+        joined.contains("invalid level") || joined.contains("unknown source"),
+        "{joined}"
+    );
+    assert!(joined.contains("secret-like"), "{joined}");
+    assert!(!joined.contains(&secret), "secret echoed in errors: {joined}");
+}
+
+#[test]
 fn extract_evidence_refs_returns_all_occurrences() {
     assert_eq!(
         extract_evidence_refs("a [E1] b [E12] [E1] no [X9]"),

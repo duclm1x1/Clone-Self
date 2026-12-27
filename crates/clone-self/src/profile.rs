@@ -3,6 +3,8 @@
 use crate::rubric::{
     compile_rules, normalize_text, parse_rubric_md, validate_rubric, CompiledRules, Rubric,
 };
+use crate::sensitive::redact_sensitive;
+pub use crate::sensitive::find_secret_patterns;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -10,14 +12,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const PROFILE_SCHEMA_VERSION: u32 = 1;
-
-const SECRET_PATTERNS: &[&str] = &[
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    r"\bsk-[A-Za-z0-9_-]{20,}",
-    r"\bgh[pousr]_[A-Za-z0-9]{30,}",
-    r"\bAKIA[0-9A-Z]{16}\b",
-    r"\bxox[abprs]-[A-Za-z0-9-]{10,}",
-];
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct ProfileMeta {
@@ -73,18 +67,6 @@ pub fn extract_evidence_refs(markdown: &str) -> Vec<String> {
     regex
         .captures_iter(markdown)
         .map(|captures| captures[1].to_string())
-        .collect()
-}
-
-pub fn find_secret_patterns(text: &str) -> Vec<&'static str> {
-    SECRET_PATTERNS
-        .iter()
-        .copied()
-        .filter(|pattern| {
-            Regex::new(pattern)
-                .expect("static secret regex")
-                .is_match(text)
-        })
         .collect()
 }
 
@@ -159,11 +141,15 @@ pub fn parse_evidence_index(markdown: &str) -> Result<EvidenceIndex, Vec<String>
                     let (id, title) = split_heading(heading);
                     if !source_id_regex.is_match(&id) {
                         errors.push(format!(
-                            "evidence.md: source id '{id}' must match S followed by digits"
+                            "evidence.md: source id '{}' must match S followed by digits",
+                            redact_sensitive(&id)
                         ));
                     }
                     if title.is_empty() {
-                        errors.push(format!("evidence.md: source '{id}' is missing a title"));
+                        errors.push(format!(
+                            "evidence.md: source '{}' is missing a title",
+                            redact_sensitive(&id)
+                        ));
                     }
                     sources.push(SourceEntry { id, title });
                 }
@@ -172,11 +158,15 @@ pub fn parse_evidence_index(markdown: &str) -> Result<EvidenceIndex, Vec<String>
                     let (id, title) = split_heading(heading);
                     if !evidence_id_regex.is_match(&id) {
                         errors.push(format!(
-                            "evidence.md: evidence id '{id}' must match E followed by digits"
+                            "evidence.md: evidence id '{}' must match E followed by digits",
+                            redact_sensitive(&id)
                         ));
                     }
                     if title.is_empty() {
-                        errors.push(format!("evidence.md: evidence '{id}' is missing a title"));
+                        errors.push(format!(
+                            "evidence.md: evidence '{}' is missing a title",
+                            redact_sensitive(&id)
+                        ));
                     }
                     current = Some(EvidenceBuilder {
                         id,
@@ -211,7 +201,10 @@ pub fn parse_evidence_index(markdown: &str) -> Result<EvidenceIndex, Vec<String>
     let mut source_ids = HashSet::new();
     for source in &sources {
         if !source_ids.insert(source.id.as_str()) {
-            errors.push(format!("evidence.md: duplicate source id '{}'", source.id));
+            errors.push(format!(
+                "evidence.md: duplicate source id '{}'",
+                redact_sensitive(&source.id)
+            ));
         }
     }
 
@@ -220,14 +213,15 @@ pub fn parse_evidence_index(markdown: &str) -> Result<EvidenceIndex, Vec<String>
     let allowed_levels = ["verbatim", "artifact", "impression", "inferred"];
     let allowed_confidence = ["high", "medium", "low"];
     for builder in builders {
+        let safe_id = redact_sensitive(&builder.id);
         let duplicate = !seen_evidence_ids.insert(builder.id.clone());
         if duplicate {
-            errors.push(format!("evidence.md: duplicate evidence id '{}'", builder.id));
+            errors.push(format!("evidence.md: duplicate evidence id '{safe_id}'"));
         }
         let source = match builder.source {
             Some(value) if !value.is_empty() => Some(value),
             _ => {
-                errors.push(format!("evidence.md: evidence '{}' is missing Source", builder.id));
+                errors.push(format!("evidence.md: evidence '{safe_id}' is missing Source"));
                 None
             }
         };
@@ -235,13 +229,13 @@ pub fn parse_evidence_index(markdown: &str) -> Result<EvidenceIndex, Vec<String>
             Some(value) if allowed_levels.contains(&value.as_str()) => Some(value),
             Some(value) => {
                 errors.push(format!(
-                    "evidence.md: evidence '{}' has invalid level '{value}' (allowed: verbatim, artifact, impression, inferred)",
-                    builder.id
+                    "evidence.md: evidence '{safe_id}' has invalid level '{}' (allowed: verbatim, artifact, impression, inferred)",
+                    redact_sensitive(&value)
                 ));
                 None
             }
             None => {
-                errors.push(format!("evidence.md: evidence '{}' is missing Level", builder.id));
+                errors.push(format!("evidence.md: evidence '{safe_id}' is missing Level"));
                 None
             }
         };
@@ -249,15 +243,14 @@ pub fn parse_evidence_index(markdown: &str) -> Result<EvidenceIndex, Vec<String>
             Some(value) if allowed_confidence.contains(&value.as_str()) => Some(value),
             Some(value) => {
                 errors.push(format!(
-                    "evidence.md: evidence '{}' has invalid confidence '{value}' (allowed: high, medium, low)",
-                    builder.id
+                    "evidence.md: evidence '{safe_id}' has invalid confidence '{}' (allowed: high, medium, low)",
+                    redact_sensitive(&value)
                 ));
                 None
             }
             None => {
                 errors.push(format!(
-                    "evidence.md: evidence '{}' is missing Confidence",
-                    builder.id
+                    "evidence.md: evidence '{safe_id}' is missing Confidence"
                 ));
                 None
             }
@@ -265,8 +258,8 @@ pub fn parse_evidence_index(markdown: &str) -> Result<EvidenceIndex, Vec<String>
         if let Some(source_id) = &source {
             if !source_ids.contains(source_id.as_str()) {
                 errors.push(format!(
-                    "evidence.md: evidence '{}' refers to unknown source '{source_id}'",
-                    builder.id
+                    "evidence.md: evidence '{safe_id}' refers to unknown source '{}'",
+                    redact_sensitive(source_id)
                 ));
             }
         }
@@ -304,7 +297,7 @@ fn validate_meta(meta: &ProfileMeta, errors: &mut Vec<String>) {
     if !slug_regex.is_match(&meta.slug) {
         errors.push(format!(
             "profile.yaml: slug '{}' must match ^[a-z0-9][a-z0-9-]*$",
-            meta.slug
+            redact_sensitive(&meta.slug)
         ));
     }
     if meta.name.trim().is_empty() {
@@ -323,7 +316,7 @@ fn validate_meta(meta: &ProfileMeta, errors: &mut Vec<String>) {
     if !["local", "shared", "public"].contains(&meta.visibility.as_str()) {
         errors.push(format!(
             "profile.yaml: visibility '{}' must be local, shared, or public",
-            meta.visibility
+            redact_sensitive(&meta.visibility)
         ));
     }
     if let Some(owner) = &meta.owner {
@@ -395,7 +388,10 @@ pub fn validate_profile(dir: &Path) -> Result<Profile, Vec<String>> {
                 Some(meta)
             }
             Err(error) => {
-                errors.push(format!("profile.yaml: invalid YAML: {error}"));
+                errors.push(format!(
+                    "profile.yaml: invalid YAML: {}",
+                    redact_sensitive(&error.to_string())
+                ));
                 None
             }
         },

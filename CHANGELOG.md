@@ -22,6 +22,12 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - Local-only Duc-self v0 profile built from the four approved content/brand sources (4 sources, 14 evidence entries); validated and kept in gitignored `clones/duc-self`, not committed.
 - Documentation in `CLONE_SELF.md`, a Clone-Self blockquote in `README.md`, a Clone-Self route in root `SKILL.md`, and `.github/workflows/clone-self.yml` running Rust tests, the Distilly package check, and the full upstream Python suite on Ubuntu.
 
+### Fixed
+
+- Share export now refuses any bundle where a generated file (including the copied rubric body) contains the owner name, a private source path, a private sentinel marker, or secret-like content; errors name only the file and category.
+- Validation errors redact secret-like values and no longer include raw regex parser details, so invalid rubric patterns, slugs, or evidence fields cannot echo secrets into stderr or reports.
+- Restored the original README image alt text so the root README change is only the Clone-Self blockquote.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

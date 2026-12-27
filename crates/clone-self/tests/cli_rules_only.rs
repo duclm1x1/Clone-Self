@@ -201,6 +201,30 @@ fn json_output_flag_writes_file_and_keeps_stdout_empty() {
 }
 
 #[test]
+fn validate_cli_never_echoes_secret_like_values() {
+    let dir = tempdir().unwrap();
+    let profile = dir.path().join("profile");
+    fs::create_dir_all(&profile).unwrap();
+    for entry in fs::read_dir(fixture("profile")).unwrap() {
+        let entry = entry.unwrap();
+        fs::copy(entry.path(), profile.join(entry.file_name())).unwrap();
+    }
+    let secret = format!("sk-{}", "c".repeat(24));
+    let rubric_path = profile.join("rubric.md");
+    let rubric = fs::read_to_string(&rubric_path)
+        .unwrap()
+        .replacen("'(?i)\\b(sốc|bí mật|kinh hoàng)\\b'", &format!("'{secret}('"), 1);
+    fs::write(&rubric_path, rubric).unwrap();
+
+    let output = run(&["validate", "--profile", profile.to_str().unwrap()]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("secret-like"), "{stderr}");
+    assert!(!stderr.contains(&secret), "secret echoed on stderr: {stderr}");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(&secret));
+}
+
+#[test]
 fn output_path_error_exits_nonzero() {
     let dir = tempdir().unwrap();
     let bad_path = dir.path().join("missing-dir").join("report.md");

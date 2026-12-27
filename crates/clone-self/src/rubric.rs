@@ -1,5 +1,6 @@
 //! Rubric parsing, validation, and regex compilation.
 
+use crate::sensitive::redact_sensitive;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -90,8 +91,12 @@ pub fn parse_rubric_md(text: &str) -> Result<Rubric, Vec<String>> {
         ]);
     };
     let yaml = lines[1..end].join("\n");
-    let mut rubric: Rubric = serde_yaml::from_str(&yaml)
-        .map_err(|error| vec![format!("rubric.md: invalid YAML frontmatter: {error}")])?;
+    let mut rubric: Rubric = serde_yaml::from_str(&yaml).map_err(|error| {
+        vec![format!(
+            "rubric.md: invalid YAML frontmatter: {}",
+            redact_sensitive(&error.to_string())
+        )]
+    })?;
     rubric.body = lines[end + 1..].join("\n").trim().to_string();
     Ok(rubric)
 }
@@ -124,28 +129,25 @@ pub fn validate_rubric(rubric: &Rubric) -> Vec<String> {
     let mut criterion_total = 0u32;
     for (index, criterion) in rubric.criteria.iter().enumerate() {
         let position = index + 1;
+        let safe_id = redact_sensitive(&criterion.id);
         if !slug.is_match(&criterion.id) {
             errors.push(format!(
-                "rubric.md: criterion #{position} id '{}' must match ^[a-z][a-z0-9_]*$",
-                criterion.id
+                "rubric.md: criterion #{position} id '{safe_id}' must match ^[a-z][a-z0-9_]*$"
             ));
         }
         if !criterion_ids.insert(criterion.id.as_str()) {
             errors.push(format!(
-                "rubric.md: duplicate criterion id '{}'",
-                criterion.id
+                "rubric.md: duplicate criterion id '{safe_id}'"
             ));
         }
         if criterion.label.trim().is_empty() {
             errors.push(format!(
-                "rubric.md: criterion '{}' label must not be empty",
-                criterion.id
+                "rubric.md: criterion '{safe_id}' label must not be empty"
             ));
         }
         if criterion.max == 0 {
             errors.push(format!(
-                "rubric.md: criterion '{}' max must be greater than 0",
-                criterion.id
+                "rubric.md: criterion '{safe_id}' max must be greater than 0"
             ));
         }
         criterion_total = criterion_total.saturating_add(criterion.max);
@@ -159,19 +161,18 @@ pub fn validate_rubric(rubric: &Rubric) -> Vec<String> {
     let mut hard_fail_ids = HashSet::new();
     for (index, rule) in rubric.hard_fails.iter().enumerate() {
         let position = index + 1;
+        let safe_id = redact_sensitive(&rule.id);
         if !slug.is_match(&rule.id) {
             errors.push(format!(
-                "rubric.md: hard_fail #{position} id '{}' must match ^[a-z][a-z0-9_]*$",
-                rule.id
+                "rubric.md: hard_fail #{position} id '{safe_id}' must match ^[a-z][a-z0-9_]*$"
             ));
         }
         if !hard_fail_ids.insert(rule.id.as_str()) {
-            errors.push(format!("rubric.md: duplicate hard_fail id '{}'", rule.id));
+            errors.push(format!("rubric.md: duplicate hard_fail id '{safe_id}'"));
         }
         if rule.label.trim().is_empty() {
             errors.push(format!(
-                "rubric.md: hard_fail '{}' label must not be empty",
-                rule.id
+                "rubric.md: hard_fail '{safe_id}' label must not be empty"
             ));
         }
     }
@@ -211,9 +212,9 @@ pub fn compile_rules(rubric: &Rubric) -> Result<CompiledRules, Vec<String>> {
         for (index, pattern) in rule.patterns.iter().enumerate() {
             match Regex::new(pattern) {
                 Ok(regex) => regexes.push(regex),
-                Err(error) => errors.push(format!(
-                    "rubric.md: hard_fail '{}' pattern #{} is not a valid regex: {error}",
-                    rule.id,
+                Err(_) => errors.push(format!(
+                    "rubric.md: hard_fail '{}' pattern #{} is not a valid regex",
+                    redact_sensitive(&rule.id),
                     index + 1
                 )),
             }

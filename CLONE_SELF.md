@@ -131,7 +131,7 @@ Quy tắc chính:
 - `Level`: `verbatim | artifact | impression | inferred`; `Confidence`: `high | medium | low`.
 - `rubric.md`: `schema_version: 1`; ID tiêu chí `^[a-z][a-z0-9_]*$`; tổng `max` của các tiêu chí = 100; `1 <= revise < pass <= 100`; `hard_fails[].severity` là `critical` hoặc `warning`; mọi pattern là regex hợp lệ (danh sách rỗng được phép cho lỗi chỉ judge thấy).
 - `checks` tuỳ chọn: `min_words`, `max_avg_sentence_words`, `max_emoji`, `require_action_markers`.
-- `validate` quét secret pattern (`sk-…`, `ghp_…`, `AKIA…`, `xox…`, private key) và **không in lại** giá trị bí mật trong thông báo lỗi.
+- `validate` quét secret pattern (`sk-…`, `ghp_…`, `AKIA…`, `xox…`, private key) và **không in lại** giá trị bí mật trong thông báo lỗi — kể cả khi secret nằm trong regex, slug, level, source ID hoặc trường evidence khác.
 
 ## Privacy và share
 
@@ -142,6 +142,7 @@ Quy tắc chính:
   - Chỉ gồm đúng `README.md`, `profile.yaml`, `rubric.md`.
   - Không gồm `self`, `persona`, `evidence`, `conflicts`, `corrections`, owner, source path hay secret.
   - `README.md` chỉ có metadata công khai, bảng tiêu chí, ngưỡng và bảng hard-fail (ID/mô tả/mức) — không có regex pattern. `rubric.md` là bản rubric đầy đủ đi kèm.
+  - Trước khi ghi, cả ba file được quét secret pattern, owner name, source path và sentinel; nếu phát hiện, lệnh từ chối xuất và chỉ báo tên file + loại vi phạm, không in lại giá trị.
 - Clone-Self không có tính năng anti-distill đầu độc dữ liệu. Nguyên tắc bảo vệ duy nhất được áp dụng là tách bản riêng tư khỏi bản chia sẻ.
 
 ## Duc-self v0
