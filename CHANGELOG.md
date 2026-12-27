@@ -7,6 +7,13 @@ and Clone-Self follows [Semantic Versioning](https://semver.org/).
 Clone-Self versions are independent from the upstream Distilly version pinned in
 `package.json` and `SKILL.md`. Upstream version fields are left untouched.
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Implementation plan for Clone-Self v1 at `docs/superpowers/plans/2026-12-27-clone-self-v1.md`.
+- Rust crate `clone-self` (`crates/clone-self`, version `0.2.0`) with independent version pin.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

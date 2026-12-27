@@ -27,3 +27,9 @@ knowledge/
 # OS
 .DS_Store
 Thumbs.db
+
+# Clone-Self local data and Rust build output
+/clones/*
+!/clones/.gitkeep
+/target/
+/crates/*/target/

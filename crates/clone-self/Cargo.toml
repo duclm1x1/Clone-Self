@@ -1,0 +1,17 @@
+[package]
+name = "clone-self"
+version = "0.2.0"
+edition = "2021"
+description = "Evidence-grounded self profile validation and content evaluation for Clone-Self"
+license = "MIT"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+ureq = { version = "2.12", features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3"
