@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to Clone-Self are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and Clone-Self follows [Semantic Versioning](https://semver.org/).
+
+Clone-Self versions are independent from the upstream Distilly version pinned in
+`package.json` and `SKILL.md`. Upstream version fields are left untouched.
+
+## [0.1.0] - 2026-12-27
+
+### Added
+
+- Design spec for Clone-Self / Duc-self at `docs/superpowers/specs/2026-12-27-clone-self-design.md`.
+- Independent Clone-Self version source at `VERSION`.
+- Recorded the Windows baseline for the inherited Distilly test suite in the design spec.
+- Recorded the source, license, and borrow boundary for the eight ecosystem repositories reviewed for Clone-Self.
+
+## Upstream baseline
+
+- Forked `titanwings/distilly` at commit `0afc45c` (branch `dot-skill`, upstream package version `1.0.0`).
