@@ -14,6 +14,8 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - Implementation plan for Clone-Self v1 at `docs/superpowers/plans/2026-12-27-clone-self-v1.md`.
 - Rust crate `clone-self` (`crates/clone-self`, version `0.2.0`) with independent version pin.
 - Profile, evidence, and rubric validation: Markdown/YAML parsing, evidence references, regex compilation, secret-pattern screening, and collected validation errors.
+- Deterministic rule engine, Markdown/JSON evaluation reports, and `clone-self validate` / `eval --judge off` CLI with golden fixture coverage.
+- Hidden non-serialized `rubric_criteria` on reports so offline Markdown can show the max-points table without emitting scores.
 
 ## [0.1.0] - 2026-12-27
 

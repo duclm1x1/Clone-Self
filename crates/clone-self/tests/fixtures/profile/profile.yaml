@@ -1,0 +1,8 @@
+schema_version: 1
+name: "Demo-self"
+slug: "demo-self"
+owner: "Demo Owner"
+language: "vi"
+version: "0.1.0"
+updated: "2026-12-27"
+visibility: "local"
