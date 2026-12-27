@@ -21,6 +21,11 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - Judge validation errors for ungrounded quotes now reference criterion/hard-fail ID and evidence index only; raw model-supplied quote text is no longer echoed in `judge_error`, stdout, or stderr.
 - Added CLI-level regression coverage for rules-only fallback on malformed judge schema (out-of-range, unknown/duplicate/missing criteria, unknown hard-fail) and for `--judge off` ignoring poisoned judge environment variables.
 
+### Changed
+
+- Bumped Clone-Self to `0.3.0` (`VERSION`, `crates/clone-self/Cargo.toml`, and `clone-self/SKILL.md`); upstream Distilly package metadata stays `1.0.0`.
+- Updated `CLONE_SELF.md` with the extra-header env var, optional self-report source note, real-judge transport notes, and the calibration report link.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

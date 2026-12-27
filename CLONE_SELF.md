@@ -21,12 +21,12 @@ Clone-Self/
 ├── SKILL.md                        # Distilly upstream; có thêm một dòng route sang Clone-Self
 ├── README.md                       # README gốc của Distilly; thêm một blockquote Clone-Self
 ├── CHANGELOG.md                    # lịch sử thay đổi của Clone-Self
-├── VERSION                         # version của Clone-Self (hiện 0.2.0)
+├── VERSION                         # version của Clone-Self (hiện 0.3.0)
 ├── CLONE_SELF.md                   # tài liệu này
 ├── clone-self/                     # Agent Skill thuần Markdown
 │   ├── SKILL.md                    # name: clone-self
 │   ├── prompts/                    # intake, analyzer, mental models, rubric, correction
-│   └── templates/                  # 7 template hồ sơ
+│   └── templates/                  # 7 template hồ sơ + self_report.md tuỳ chọn
 ├── crates/clone-self/              # Rust crate + binary `clone-self`
 │   ├── prompts/judge_system.md     # system prompt cho semantic judge
 │   ├── src/
@@ -52,9 +52,10 @@ cargo run --manifest-path crates/clone-self/Cargo.toml -- --help
 
 Cách nhanh nhất để tạo/cập nhật hồ sơ là nhờ agent đọc `clone-self/SKILL.md`. Nếu làm thủ công:
 
-1. Chép `clone-self/templates/` vào `clones/<slug>/`.
-2. Điền `profile.yaml`, `self.md`, `persona.md`, `evidence.md`, `rubric.md`, `conflicts.md`, `corrections.md`.
-3. Chạy `clone-self validate --profile clones/<slug>`.
+1. Chép 7 template hồ sơ (`profile.yaml`, `self.md`, `persona.md`, `rubric.md`, `evidence.md`, `conflicts.md`, `corrections.md`) vào `clones/<slug>/`.
+2. Nếu muốn tự khai thêm, chép `clone-self/templates/self_report.md` vào `clones/<slug>/sources/self_report.md` và điền; đây là nguồn tuỳ chọn, không nằm trong 7 file hồ sơ.
+3. Điền `profile.yaml`, `self.md`, `persona.md`, `evidence.md`, `rubric.md`, `conflicts.md`, `corrections.md`.
+4. Chạy `clone-self validate --profile clones/<slug>`.
 
 ## Quick start
 
@@ -99,7 +100,7 @@ Judge chỉ đề xuất điểm từng tiêu chí và bằng chứng:
 - Thiếu/ thừa/ trùng tiêu chí, điểm ngoài `0..=max`, lý do rỗng, evidence rỗng hoặc quote không có trong bài → judge bị coi là không hợp lệ.
 - Hard-fail do judge đề xuất phải dùng ID có trong rubric và phải có quote hợp lệ.
 - Tổng điểm luôn do Rust tính lại từ trọng số rubric.
-- Mọi lỗi judge (thiếu env, mạng, HTTP, JSON, quote bịa) → in cảnh báo ra stderr, quay về báo cáo rule-only với `judge_error`; lệnh vẫn kết thúc 0 sau khi đã đánh giá xong.
+- Mọi lỗi judge (thiếu env, mạng, HTTP, JSON, quote bịa) → in cảnh báo ra stderr, quay về báo cáo rule-only với `judge_error`; lệnh vẫn kết thúc 0 sau khi đã đánh giá xong. `judge_error` chỉ nêu id tiêu chí/hard-fail và thứ tự evidence, không chép lại quote do model sinh.
 
 ### Biến môi trường cho judge
 
@@ -109,6 +110,7 @@ Judge chỉ đề xuất điểm từng tiêu chí và bằng chứng:
 | `CLONE_SELF_JUDGE_MODEL` | có | — | Tên model |
 | `CLONE_SELF_JUDGE_API_KEY` | không | — | Nếu có sẽ gửi `Authorization: Bearer …`; không bao giờ ghi vào report/log |
 | `CLONE_SELF_JUDGE_TIMEOUT_SECS` | không | `60` | Timeout mỗi request (giây, số nguyên dương) |
+| `CLONE_SELF_JUDGE_EXTRA_HEADERS` | không | — | JSON object ánh xạ tên header → giá trị chuỗi, gửi kèm request cho gateway cần routing header (ví dụ OpenCode Go). Không được đặt `Authorization`; tên header phải hợp lệ, giá trị không rỗng và không chứa ký tự điều khiển; giá trị không bao giờ bị ghi vào lỗi/log/report. |
 
 ## Định dạng hồ sơ
 
@@ -123,6 +125,8 @@ Thư mục hồ sơ có đúng 7 file:
 | `evidence.md` | `## Sources` (`### S1 — …`) và `## Evidence` (`### E1 — …` với `Source`, `Level`, `Confidence`) |
 | `conflicts.md` | Mâu thuẫn giữa các nguồn và hướng xử lý |
 | `corrections.md` | Lịch sử sửa hồ sơ/rubric |
+
+Ngoài 7 file gốc, hồ sơ có thể có nguồn tự khai tuỳ chọn `sources/self_report.md` (từ `templates/self_report.md`). File này không bắt buộc, không được tính vào 7 file hồ sơ, và MBTI chỉ được ghi khi chính chủ tự khai — không suy diễn từ chữ viết.
 
 Quy tắc chính:
 
@@ -161,7 +165,7 @@ Quy tắc chính:
 ## Tương thích upstream và version
 
 - `package.json` và `SKILL.md` gốc của Distilly giữ `version: "1.0.0"` — không bump khi phát triển Clone-Self.
-- Clone-Self có version riêng: `VERSION` và `crates/clone-self/Cargo.toml` (hiện `0.2.0`), ghi trong `CHANGELOG.md`.
+- Clone-Self có version riêng: `VERSION` và `crates/clone-self/Cargo.toml` (hiện `0.3.0`), ghi trong `CHANGELOG.md`.
 - Remote: `origin` là fork `duclm1x1/Clone-Self`, `upstream` là `titanwings/distilly` (nhánh mặc định `dot-skill`).
 - Không sửa `tools/` Python của upstream; chỉ thêm một dòng route trong `SKILL.md` và blockquote trong `README.md`.
 
