@@ -14,6 +14,12 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - Local stdio MCP server (`clone-self mcp --profile <dir>`): JSON-RPC 2.0 `initialize`, `ping`, `tools/list`, `tools/call`, notifications, and error codes; tools `get_evaluation_lens` (rubric + self/persona lens, no owner/source paths/regex) and `evaluate_content` (rules-only or LLM judge, Markdown/JSON report plus structured content).
 - MCP unit tests for protocol negotiation, notifications, tool schemas, lens privacy, offline evaluation verdicts, JSON output, bad arguments, and JSON-RPC errors.
 - MCP stdio integration tests: spawned `clone-self mcp --profile <fixture>` session covering initialize, notification (no response), tools/list, lens, evaluate_content in Markdown and JSON, unknown tool error, malformed JSON parse error, stdout protocol-only, EOF exit, and invalid-profile startup failure.
+- Complete setup manual at `docs/MANUAL_SETUP_CLONE_SELF.md` (Vietnamese): build, create a Clone-Self profile from templates, optional self-report/MBTI, validate, evaluate offline/LLM judge, connect MCP agents (OpenCode/Claude/Codex), share export, corrections, troubleshooting, checklist.
+
+### Changed
+
+- Bumped Clone-Self to `0.4.0` (`VERSION`, `crates/clone-self/Cargo.toml`, `Cargo.lock`, `clone-self/SKILL.md`); upstream Distilly metadata stays `1.0.0`.
+- Updated `CLONE_SELF.md` and `clone-self/SKILL.md` for the MCP server, manual link, and 0.4.0 version.
 
 ## [0.3.0] - 2026-12-27
 

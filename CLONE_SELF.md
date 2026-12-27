@@ -4,11 +4,14 @@ Clone-Self là một fork của [Distilly](README.md): giữ nguyên phần dist
 
 Clone đầu tiên và là ca sử dụng chính: **Duc-self** — hồ sơ local nằm ở `clones/duc-self/` (không commit lên repo public).
 
+> **Mới bắt đầu?** Đọc [Hướng dẫn cài đặt Clone-Self từ A đến Z](docs/MANUAL_SETUP_CLONE_SELF.md).
+
 ## Clone-Self làm gì
 
 - **Self-distill có bằng chứng:** tạo hồ sơ về chính chủ sở hữu từ nguồn họ đồng ý cung cấp, mỗi nhận định trỏ tới `[E#]`, có mức bằng chứng và độ tin cậy.
 - **Rubric chấm content:** tiêu chí có trọng số, hard-fail, checks cấu trúc; offline chỉ dùng rule, không bịa điểm ngữ nghĩa.
-- **CLI Rust `clone-self`:** `validate`, `eval --judge off`, `eval --judge llm`, `export --share`.
+- **CLI Rust `clone-self`:** `validate`, `eval --judge off`, `eval --judge llm`, `export --share`, `mcp --profile <dir>`.
+- **MCP server stdio:** agent hỗ trợ MCP kết nối local, gọi `get_evaluation_lens` và `evaluate_content` để đánh giá content bằng lăng kính của bạn.
 - **Semantic judge tuỳ chọn:** gọi endpoint OpenAI-compatible; Rust kiểm tra schema, kiểm tra quote có trong bài, tự tính lại tổng điểm và áp verdict.
 - **Share-safe export:** chỉ xuất metadata công khai + rubric; không xuất `self`, `persona`, `evidence`, `conflicts`, `corrections`, owner hay đường dẫn nguồn.
 
@@ -21,7 +24,7 @@ Clone-Self/
 ├── SKILL.md                        # Distilly upstream; có thêm một dòng route sang Clone-Self
 ├── README.md                       # README gốc của Distilly; thêm một blockquote Clone-Self
 ├── CHANGELOG.md                    # lịch sử thay đổi của Clone-Self
-├── VERSION                         # version của Clone-Self (hiện 0.3.0)
+├── VERSION                         # version của Clone-Self (hiện 0.4.0)
 ├── CLONE_SELF.md                   # tài liệu này
 ├── clone-self/                     # Agent Skill thuần Markdown
 │   ├── SKILL.md                    # name: clone-self
@@ -29,9 +32,11 @@ Clone-Self/
 │   └── templates/                  # 7 template hồ sơ + self_report.md tuỳ chọn
 ├── crates/clone-self/              # Rust crate + binary `clone-self`
 │   ├── prompts/judge_system.md     # system prompt cho semantic judge
-│   ├── src/
+│   ├── src/                        # gồm mcp.rs (MCP stdio server)
 │   └── tests/
 ├── clones/                         # hồ sơ cá nhân, đã gitignore (chỉ giữ .gitkeep)
+├── docs/MANUAL_SETUP_CLONE_SELF.md # hướng dẫn cài đặt Clone-Self từ A→Z
+├── docs/calibration/               # báo cáo calibration
 └── docs/superpowers/               # spec + plan của Clone-Self
 ```
 
@@ -74,6 +79,17 @@ clone-self export --profile clones/duc-self --share --output dist/duc-self-share
 ```
 
 Không có binary sẵn? Thay `clone-self` bằng `cargo run --manifest-path crates/clone-self/Cargo.toml --`.
+
+## MCP server (cho mọi agent hỗ trợ MCP)
+
+```bash
+clone-self mcp --profile clones/<slug>
+```
+
+- Transport: **stdio**, JSON-RPC 2.0 xuống dòng; stdout chỉ chứa protocol, EOF thoát 0, profile lỗi thoát khác 0. Không mở cổng mạng.
+- Tool `get_evaluation_lens`: metadata hồ sơ (không owner), tiêu chí, ngưỡng, hard-fail (không regex), checks, `self.md`, `persona.md`, `rubric_guide`, số nguồn/bằng chứng.
+- Tool `evaluate_content`: `{content, judge?: "off"|"llm", format?: "markdown"|"json"}` → báo cáo y như CLI + `structuredContent` là JSON report.
+- Cấu hình OpenCode (`mcp.servers`, `protocol: "legacy"`, `codemode: false`), Claude Desktop/generic `mcpServers`, Codex `[mcp_servers.clone-self]`, prompt mẫu và lưu ý bảo mật: xem [Manual mục 6](docs/MANUAL_SETUP_CLONE_SELF.md#6-kết-nối-mcp-cho-agent).
 
 ## Verdict và cách chấm
 
@@ -165,7 +181,7 @@ Quy tắc chính:
 ## Tương thích upstream và version
 
 - `package.json` và `SKILL.md` gốc của Distilly giữ `version: "1.0.0"` — không bump khi phát triển Clone-Self.
-- Clone-Self có version riêng: `VERSION` và `crates/clone-self/Cargo.toml` (hiện `0.3.0`), ghi trong `CHANGELOG.md`.
+- Clone-Self có version riêng: `VERSION` và `crates/clone-self/Cargo.toml` (hiện `0.4.0`), ghi trong `CHANGELOG.md`.
 - Remote: `origin` là fork `duclm1x1/Clone-Self`, `upstream` là `titanwings/distilly` (nhánh mặc định `dot-skill`).
 - Không sửa `tools/` Python của upstream; chỉ thêm một dòng route trong `SKILL.md` và blockquote trong `README.md`.
 
@@ -189,6 +205,8 @@ uv run --python 3.13 --with pytest --with requests python -m pytest \
 
 ## Tài liệu
 
+- **Hướng dẫn cài đặt từ A đến Z:** [`docs/MANUAL_SETUP_CLONE_SELF.md`](docs/MANUAL_SETUP_CLONE_SELF.md)
+- Calibration: [`docs/calibration/2026-12-27-duc-self-calibration.md`](docs/calibration/2026-12-27-duc-self-calibration.md)
 - Thiết kế: [`docs/superpowers/specs/2026-12-27-clone-self-design.md`](docs/superpowers/specs/2026-12-27-clone-self-design.md)
-- Kế hoạch triển khai: [`docs/superpowers/plans/2026-12-27-clone-self-v1.md`](docs/superpowers/plans/2026-12-27-clone-self-v1.md)
+- Kế hoạch triển khai: [`docs/superpowers/plans/2026-12-27-clone-self-v1.md`](docs/superpowers/plans/2026-12-27-clone-self-v1.md), [`docs/superpowers/plans/2026-12-27-clone-self-v1.2-mcp.md`](docs/superpowers/plans/2026-12-27-clone-self-v1.2-mcp.md)
 - Skill hướng dẫn agent: [`clone-self/SKILL.md`](clone-self/SKILL.md)

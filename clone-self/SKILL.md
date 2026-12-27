@@ -78,6 +78,16 @@ clone-self export --profile <profile-dir> --share --output <thu-muc-moi-hoac-ron
 - Trước khi gửi đi đâu, người dùng vẫn nên đọc lại `README.md` và `rubric.md`.
 - Không copy thủ công các file riêng tư sang thư mục share.
 
+## MCP
+
+Repo Clone-Self chạy được MCP server local qua stdio:
+
+```bash
+clone-self mcp --profile clones/<slug>
+```
+
+Agent gọi `get_evaluation_lens` để nạp lăng kính đánh giá, rồi `evaluate_content` (`judge: "off" | "llm"`, `format: "markdown" | "json"`). Hướng dẫn cấu hình OpenCode, Claude Desktop và Codex nằm trong `docs/MANUAL_SETUP_CLONE_SELF.md` (mục 6). Server chỉ local, không mở cổng mạng; không đưa hồ sơ cá nhân cho agent không tin cậy.
+
 ## Checklist trước khi báo xong
 
 - [ ] Hồ sơ nằm trong `clones/<slug>/` hoặc đường dẫn người dùng chỉ định, không nằm trong thư mục commit công khai.
