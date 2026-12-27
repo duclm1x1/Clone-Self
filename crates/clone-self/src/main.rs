@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand, ValueEnum};
+use clone_self::judge::{call_judge, JudgeConfig};
 use clone_self::profile::validate_profile;
-use clone_self::report::{render_json, render_markdown, rules_only_report, Report};
+use clone_self::report::{judged_report, render_json, render_markdown, rules_only_report, Report};
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -46,6 +47,7 @@ enum Command {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum JudgeMode {
     Off,
+    Llm,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -103,9 +105,36 @@ fn run() -> Result<(), String> {
                 return Err(format!("content is empty: {}", content.display()));
             }
             let content_name = content.to_string_lossy().into_owned();
-            let report = match judge {
-                JudgeMode::Off => rules_only_report(&profile, &content_name, &text, None),
+            let (report, warning) = match judge {
+                JudgeMode::Off => (
+                    rules_only_report(&profile, &content_name, &text, None),
+                    None,
+                ),
+                JudgeMode::Llm => {
+                    match JudgeConfig::from_env()
+                        .and_then(|config| call_judge(&config, &profile, &text))
+                    {
+                        Ok(judge_result) => (
+                            judged_report(&profile, &content_name, &text, judge_result),
+                            None,
+                        ),
+                        Err(error) => (
+                            rules_only_report(
+                                &profile,
+                                &content_name,
+                                &text,
+                                Some(error.clone()),
+                            ),
+                            Some(error),
+                        ),
+                    }
+                }
             };
+            if let Some(error) = warning {
+                eprintln!(
+                    "Warning: LLM judge unavailable; falling back to rule-only report: {error}"
+                );
+            }
             let rendered = render_report(&report, format)?;
             if let Some(path) = output {
                 fs::write(&path, rendered.as_bytes())

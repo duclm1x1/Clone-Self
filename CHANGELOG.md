@@ -16,6 +16,7 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - Profile, evidence, and rubric validation: Markdown/YAML parsing, evidence references, regex compilation, secret-pattern screening, and collected validation errors.
 - Deterministic rule engine, Markdown/JSON evaluation reports, and `clone-self validate` / `eval --judge off` CLI with golden fixture coverage.
 - Hidden non-serialized `rubric_criteria` on reports so offline Markdown can show the max-points table without emitting scores.
+- Optional OpenAI-compatible LLM judge (`eval --judge llm`) with strict response validation, quote grounding, Rust-side total recomputation, merged hard-fails, and rules-only fallback on any judge failure.
 
 ## [0.1.0] - 2026-12-27
 

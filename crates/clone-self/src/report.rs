@@ -1,8 +1,9 @@
 //! Evaluation report model and Markdown/JSON rendering.
 
+use crate::judge::JudgeResult;
 use crate::profile::Profile;
 use crate::rules::{compute_stats, run_rule_checks, Finding, FindingSource, TextStats};
-use crate::rubric::Severity;
+use crate::rubric::{Severity, Thresholds};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 
@@ -120,6 +121,107 @@ pub fn rules_only_report(
         findings,
         stats,
         judge_error,
+        rubric_criteria: profile
+            .rubric
+            .criteria
+            .iter()
+            .map(|criterion| RubricCriterionInfo {
+                id: criterion.id.clone(),
+                label: criterion.label.clone(),
+                max: criterion.max,
+            })
+            .collect(),
+    }
+}
+
+fn judged_verdict(total: u32, thresholds: &Thresholds, findings: &[Finding]) -> Verdict {
+    let critical = findings
+        .iter()
+        .any(|finding| finding.severity == Severity::Critical);
+    let warning = findings
+        .iter()
+        .any(|finding| finding.severity == Severity::Warning);
+    if critical || total < thresholds.revise {
+        Verdict::Reject
+    } else if total < thresholds.pass || warning {
+        Verdict::Revise
+    } else {
+        Verdict::Pass
+    }
+}
+
+pub fn judged_report(
+    profile: &Profile,
+    content_name: &str,
+    content: &str,
+    judge: JudgeResult,
+) -> Report {
+    let stats = compute_stats(content);
+    let mut findings = run_rule_checks(content, &stats, &profile.compiled_rules);
+    for hard_fail in &judge.hard_fails {
+        if findings
+            .iter()
+            .any(|finding| finding.id == hard_fail.id)
+        {
+            continue;
+        }
+        let Some(rule) = profile
+            .rubric
+            .hard_fails
+            .iter()
+            .find(|rule| rule.id == hard_fail.id)
+        else {
+            continue;
+        };
+        findings.push(Finding {
+            id: rule.id.clone(),
+            label: rule.label.clone(),
+            severity: rule.severity,
+            source: FindingSource::Judge,
+            message: hard_fail.reason.clone(),
+            line: None,
+            quote: hard_fail.evidence.first().cloned(),
+        });
+    }
+
+    let mut criteria = Vec::with_capacity(profile.rubric.criteria.len());
+    let mut total = 0u32;
+    let mut max = 0u32;
+    for expected in &profile.rubric.criteria {
+        max += expected.max;
+        let Some(found) = judge
+            .criteria
+            .iter()
+            .find(|criterion| criterion.id == expected.id)
+        else {
+            continue;
+        };
+        total += found.score;
+        criteria.push(CriterionScore {
+            id: expected.id.clone(),
+            label: expected.label.clone(),
+            score: found.score,
+            max: expected.max,
+            reason: found.reason.clone(),
+            evidence: found.evidence.clone(),
+        });
+    }
+
+    let verdict = judged_verdict(total, &profile.rubric.thresholds, &findings);
+    Report {
+        schema_version: REPORT_SCHEMA_VERSION,
+        mode: EvalMode::LlmJudge,
+        profile: ProfileInfo {
+            name: profile.meta.name.clone(),
+            slug: profile.meta.slug.clone(),
+            version: profile.meta.version.clone(),
+        },
+        content: content_name.to_string(),
+        verdict,
+        score: Some(ScoreSummary { total, max, criteria }),
+        findings,
+        stats,
+        judge_error: None,
         rubric_criteria: profile
             .rubric
             .criteria
@@ -362,5 +464,41 @@ mod tests {
         assert_eq!(serde_json::to_string(&Verdict::Reject).unwrap(), "\"REJECT\"");
         assert_eq!(serde_json::to_string(&EvalMode::RulesOnly).unwrap(), "\"rules_only\"");
         assert_eq!(serde_json::to_string(&EvalMode::LlmJudge).unwrap(), "\"llm_judge\"");
+    }
+
+    fn finding(severity: Severity) -> Finding {
+        Finding {
+            id: "x".to_string(),
+            label: "x".to_string(),
+            severity,
+            source: FindingSource::Judge,
+            message: "x".to_string(),
+            line: None,
+            quote: None,
+        }
+    }
+
+    #[test]
+    fn judged_verdict_uses_thresholds_and_findings() {
+        let thresholds = Thresholds {
+            pass: 80,
+            revise: 60,
+        };
+        assert_eq!(judged_verdict(80, &thresholds, &[]), Verdict::Pass);
+        assert_eq!(judged_verdict(79, &thresholds, &[]), Verdict::Revise);
+        assert_eq!(judged_verdict(60, &thresholds, &[]), Verdict::Revise);
+        assert_eq!(judged_verdict(59, &thresholds, &[]), Verdict::Reject);
+        assert_eq!(
+            judged_verdict(95, &thresholds, &[finding(Severity::Warning)]),
+            Verdict::Revise
+        );
+        assert_eq!(
+            judged_verdict(95, &thresholds, &[finding(Severity::Critical)]),
+            Verdict::Reject
+        );
+        assert_eq!(
+            judged_verdict(90, &thresholds, &[finding(Severity::Warning)]),
+            Verdict::Revise
+        );
     }
 }
