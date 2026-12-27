@@ -1,6 +1,8 @@
+> **Clone-Self fork:** This fork adds an evidence-grounded self-distill layer, a Rust content evaluator, and share-safe export on top of Distilly. See [Clone-Self docs](CLONE_SELF.md).
+
 <div align="center">
 
-<img src="docs/social-preview.png" alt="Distilly — Distill how they think into Person Profiles for Agents" width="100%">
+<img src="docs/social-preview.png" alt="Distilly - Distill how they think into Person Profiles for Agents" width="100%">
 
 <br>
 

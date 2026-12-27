@@ -19,6 +19,8 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - Optional OpenAI-compatible LLM judge (`eval --judge llm`) with strict response validation, quote grounding, Rust-side total recomputation, merged hard-fails, and rules-only fallback on any judge failure.
 - Share-safe `export --share` bundle (`README.md`, `profile.yaml`, `rubric.md`) that excludes private profile files, owner identity, source paths, evidence, and regex patterns from the summary; refuses non-empty output and secret-like content.
 - Clone-Self Agent Skill (`clone-self/SKILL.md`), five Vietnamese-first prompts (intake, analyzer, mental models, rubric builder, correction handler), and seven Markdown/YAML templates with validation tests.
+- Local-only Duc-self v0 profile built from the four approved content/brand sources (4 sources, 14 evidence entries); validated and kept in gitignored `clones/duc-self`, not committed.
+- Documentation in `CLONE_SELF.md`, a Clone-Self blockquote in `README.md`, a Clone-Self route in root `SKILL.md`, and `.github/workflows/clone-self.yml` running Rust tests, the Distilly package check, and the full upstream Python suite on Ubuntu.
 
 ## [0.1.0] - 2026-12-27
 

@@ -1,0 +1,59 @@
+name: Clone-Self CI
+
+on:
+  push:
+    branches: [dot-skill, main]
+    paths:
+      - "crates/clone-self/**"
+      - "clone-self/**"
+      - "VERSION"
+      - "CHANGELOG.md"
+      - "CLONE_SELF.md"
+      - "SKILL.md"
+      - "README.md"
+      - ".github/workflows/clone-self.yml"
+  pull_request:
+    branches: [dot-skill, main]
+    paths:
+      - "crates/clone-self/**"
+      - "clone-self/**"
+      - "VERSION"
+      - "CHANGELOG.md"
+      - "CLONE_SELF.md"
+      - "SKILL.md"
+      - "README.md"
+      - ".github/workflows/clone-self.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Clone-Self Rust + package check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run Clone-Self tests
+        run: cargo test --manifest-path crates/clone-self/Cargo.toml --locked
+      - name: Check Distilly package payload
+        run: node bin/distilly.mjs --check-package
+
+  upstream-python:
+    name: Upstream Distilly Python suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest requests
+      - name: Run upstream tests
+        run: python -m pytest tests -q

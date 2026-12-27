@@ -24,6 +24,7 @@ Read only the flow file the request needs, then follow it.
 | The user says | Flow |
 |---------------|------|
 | "Set up my profile" / "Get to know me" / "Who am I to you", "distill myself", or a host's first run with no owner profile yet | `prompts/flows/owner.md` |
+| "Clone-Self", "Duc-self", "self-distill with evidence/rubric", "evaluate content against my profile", or "export my profile share bundle" | `clone-self/SKILL.md` (Clone-Self layer; the Distilly owner flow above still works) |
 | `/distilly`, "Help me create a skill", "Create a new skill", "I want to distill someone", "Make a skill for XX" | `prompts/flows/create.md` (its Step 0 sends `owner` back to the owner flow) |
 | "I have new files" / "append", "That's wrong" / "He wouldn't do that" / "He should be", `/update-skill {character} {slug}`, or the alias `/update-colleague {slug}` | `prompts/flows/evolve.md` |
 | "Show my skills", roll back or delete a generated skill | `prompts/flows/manage.md` |
