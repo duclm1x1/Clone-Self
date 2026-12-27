@@ -13,6 +13,7 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 
 - Local stdio MCP server (`clone-self mcp --profile <dir>`): JSON-RPC 2.0 `initialize`, `ping`, `tools/list`, `tools/call`, notifications, and error codes; tools `get_evaluation_lens` (rubric + self/persona lens, no owner/source paths/regex) and `evaluate_content` (rules-only or LLM judge, Markdown/JSON report plus structured content).
 - MCP unit tests for protocol negotiation, notifications, tool schemas, lens privacy, offline evaluation verdicts, JSON output, bad arguments, and JSON-RPC errors.
+- MCP stdio integration tests: spawned `clone-self mcp --profile <fixture>` session covering initialize, notification (no response), tools/list, lens, evaluate_content in Markdown and JSON, unknown tool error, malformed JSON parse error, stdout protocol-only, EOF exit, and invalid-profile startup failure.
 
 ## [0.3.0] - 2026-12-27
 
