@@ -2,7 +2,7 @@
 name: clone-self
 description: "Build, update, validate, and use an evidence-grounded self profile and rubric such as Duc-self: self-distill, update the profile, evaluate content against it, and export a share-safe bundle."
 argument-hint: "[create|update|rubric|eval|share] [profile-dir]"
-version: "0.2.0"
+version: "0.3.0"
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash
 ---

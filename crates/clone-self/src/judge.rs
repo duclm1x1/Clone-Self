@@ -16,6 +16,63 @@ pub struct JudgeConfig {
     pub model: String,
     pub api_key: Option<String>,
     pub timeout_secs: u64,
+    pub extra_headers: Vec<(String, String)>,
+}
+
+fn is_valid_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric()
+                || matches!(
+                    byte,
+                    b'!' | b'#' | b'$' | b'%' | b'&' | b'\'' | b'*' | b'+' | b'-' | b'.' | b'^'
+                        | b'_' | b'`' | b'|' | b'~'
+                )
+        })
+}
+
+fn parse_extra_headers(raw: &str) -> Result<Vec<(String, String)>, String> {
+    let value: Value = serde_json::from_str(raw).map_err(|_| {
+        "CLONE_SELF_JUDGE_EXTRA_HEADERS must be a JSON object mapping header names to string values"
+            .to_string()
+    })?;
+    let Some(object) = value.as_object() else {
+        return Err(
+            "CLONE_SELF_JUDGE_EXTRA_HEADERS must be a JSON object mapping header names to string values"
+                .to_string(),
+        );
+    };
+    let mut headers = Vec::with_capacity(object.len());
+    for (name, raw_value) in object {
+        if !is_valid_header_name(name) {
+            return Err(
+                "CLONE_SELF_JUDGE_EXTRA_HEADERS contains an invalid header name".to_string(),
+            );
+        }
+        if name.eq_ignore_ascii_case("authorization") {
+            return Err(
+                "CLONE_SELF_JUDGE_EXTRA_HEADERS must not set Authorization; use CLONE_SELF_JUDGE_API_KEY"
+                    .to_string(),
+            );
+        }
+        let Some(text) = raw_value.as_str() else {
+            return Err(format!(
+                "CLONE_SELF_JUDGE_EXTRA_HEADERS entry '{name}' value must be a string"
+            ));
+        };
+        if text.is_empty() {
+            return Err(format!(
+                "CLONE_SELF_JUDGE_EXTRA_HEADERS entry '{name}' value must not be empty"
+            ));
+        }
+        if text.chars().any(|character| character.is_control()) {
+            return Err(format!(
+                "CLONE_SELF_JUDGE_EXTRA_HEADERS entry '{name}' has an invalid value"
+            ));
+        }
+        headers.push((name.clone(), text.to_string()));
+    }
+    Ok(headers)
 }
 
 impl JudgeConfig {
@@ -55,11 +112,16 @@ impl JudgeConfig {
             }
             _ => 60,
         };
+        let extra_headers = match env::var("CLONE_SELF_JUDGE_EXTRA_HEADERS") {
+            Ok(raw) if !raw.trim().is_empty() => parse_extra_headers(raw.trim())?,
+            _ => Vec::new(),
+        };
         Ok(Self {
             base_url,
             model,
             api_key,
             timeout_secs,
+            extra_headers,
         })
     }
 }
@@ -230,12 +292,12 @@ pub fn parse_judge_content(
                 raw_criterion.id
             ));
         }
-        for quote in &raw_criterion.evidence {
+        for (index, quote) in raw_criterion.evidence.iter().enumerate() {
             if !quote_is_grounded(&normalized_content, quote) {
                 errors.push(format!(
-                    "criterion '{}' evidence quote is not grounded in content: \"{}\"",
+                    "criterion '{}' evidence #{} is not grounded in content",
                     raw_criterion.id,
-                    quote.replace('\n', " ")
+                    index + 1
                 ));
             }
         }
@@ -275,12 +337,12 @@ pub fn parse_judge_content(
                 raw_hard_fail.id
             ));
         }
-        for quote in &raw_hard_fail.evidence {
+        for (index, quote) in raw_hard_fail.evidence.iter().enumerate() {
             if !quote_is_grounded(&normalized_content, quote) {
                 errors.push(format!(
-                    "hard-fail '{}' evidence quote is not grounded in content: \"{}\"",
+                    "hard-fail '{}' evidence #{} is not grounded in content",
                     raw_hard_fail.id,
-                    quote.replace('\n', " ")
+                    index + 1
                 ));
             }
         }
@@ -336,8 +398,11 @@ pub fn call_judge(cfg: &JudgeConfig, profile: &Profile, content: &str) -> Result
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(cfg.timeout_secs))
         .build();
-    let mut request = agent
-        .post(&url)
+    let mut request = agent.post(&url);
+    for (name, value) in &cfg.extra_headers {
+        request = request.set(name, value);
+    }
+    request = request
         .set("Content-Type", "application/json")
         .set("Accept", "application/json");
     if let Some(api_key) = cfg.api_key.as_deref().filter(|key| !key.is_empty()) {
@@ -391,5 +456,52 @@ mod tests {
         assert_eq!(extract_json_object("```json\n{\"a\":1}\n```").unwrap(), "{\"a\":1}");
         assert!(extract_json_object("no object").is_err());
         assert!(extract_json_object("}{").is_err());
+    }
+
+    #[test]
+    fn parse_extra_headers_accepts_valid_object() {
+        let headers =
+            parse_extra_headers(r#"{"x-test-header":"abc","User-Agent":"clone-self-test"}"#)
+                .unwrap();
+        assert_eq!(
+            headers,
+            vec![
+                ("User-Agent".to_string(), "clone-self-test".to_string()),
+                ("x-test-header".to_string(), "abc".to_string()),
+            ]
+        );
+        assert!(parse_extra_headers("{}").unwrap().is_empty());
+    }
+
+    #[test]
+    fn parse_extra_headers_rejects_invalid_inputs_without_echoing_values() {
+        for bad_json in ["not json SECRET-RAW", "[]", "\"SECRET-STRING\""] {
+            let error = parse_extra_headers(bad_json).unwrap_err();
+            assert!(!error.contains("SECRET"), "{error}");
+        }
+
+        let bad_name = parse_extra_headers(r#"{"bad name":"SECRET-HEADER-VALUE"}"#).unwrap_err();
+        assert!(bad_name.contains("invalid header name"), "{bad_name}");
+        assert!(!bad_name.contains("SECRET-HEADER-VALUE"), "{bad_name}");
+
+        for header in ["authorization", "AUTHORIZATION", "Authorization"] {
+            let raw = format!(r#"{{"{header}":"Bearer SECRET-AUTH"}}"#);
+            let error = parse_extra_headers(&raw).unwrap_err();
+            assert!(error.contains("Authorization"), "{error}");
+            assert!(!error.contains("SECRET-AUTH"), "{error}");
+        }
+
+        let non_string = parse_extra_headers(r#"{"x-test":123}"#).unwrap_err();
+        assert!(non_string.contains("x-test"), "{non_string}");
+        assert!(non_string.contains("must be a string"), "{non_string}");
+
+        let empty = parse_extra_headers(r#"{"x-test":""}"#).unwrap_err();
+        assert!(empty.contains("x-test") && empty.contains("must not be empty"), "{empty}");
+
+        let crlf =
+            parse_extra_headers(r#"{"x-test":"SECRET-HEADER-VALUE\r\nInjected: 1"}"#).unwrap_err();
+        assert!(crlf.contains("x-test"), "{crlf}");
+        assert!(!crlf.contains("SECRET-HEADER-VALUE"), "{crlf}");
+        assert!(!crlf.contains("Injected"), "{crlf}");
     }
 }

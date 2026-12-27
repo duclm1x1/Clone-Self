@@ -132,11 +132,13 @@ fn rejects_empty_reason_and_empty_evidence() {
 
 #[test]
 fn rejects_ungrounded_quote() {
+    const QUOTE_SENTINEL: &str = "SECRET-QUOTE-SENTINEL-NOT-IN-CONTENT";
     let mut value = valid_value();
-    value["criteria"][0]["evidence"] = json!(["câu này hoàn toàn không có trong bài"]);
+    value["criteria"][0]["evidence"] = json!([QUOTE_SENTINEL]);
     let error = parse(&value).unwrap_err();
     assert!(error.contains("voice"), "{error}");
     assert!(error.contains("grounded"), "{error}");
+    assert!(!error.contains(QUOTE_SENTINEL), "quote echoed: {error}");
 }
 
 #[test]
@@ -167,10 +169,14 @@ fn rejects_unknown_duplicate_or_ungrounded_hard_fails() {
 
     let mut ungrounded = valid_value();
     ungrounded["hard_fails"] = json!([
-        {"id": "clickbait", "reason": "Bịa", "evidence": ["không có trong bài"]}
+        {"id": "clickbait", "reason": "Bịa", "evidence": ["SECRET-HARDFAIL-QUOTE-NOT-IN-CONTENT"]}
     ]);
     let error = parse(&ungrounded).unwrap_err();
     assert!(error.contains("grounded"), "{error}");
+    assert!(
+        !error.contains("SECRET-HARDFAIL-QUOTE-NOT-IN-CONTENT"),
+        "hard-fail quote echoed: {error}"
+    );
 }
 
 #[test]

@@ -7,6 +7,17 @@ and Clone-Self follows [Semantic Versioning](https://semver.org/).
 Clone-Self versions are independent from the upstream Distilly version pinned in
 `package.json` and `SKILL.md`. Upstream version fields are left untouched.
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- Optional `CLONE_SELF_JUDGE_EXTRA_HEADERS` JSON env for OpenAI-compatible gateways that require routing headers; it rejects `Authorization` overrides, invalid names, empty/non-string values, and control characters, and never echoes header values.
+- Unit tests for extra-header parsing and CLI tests for custom headers plus canonical `Authorization`.
+
+### Fixed
+
+- Judge validation errors for ungrounded quotes now reference criterion/hard-fail ID and evidence index only; raw model-supplied quote text is no longer echoed in `judge_error`, stdout, or stderr.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

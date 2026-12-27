@@ -136,7 +136,12 @@ fn spawn_mock(response: MockResponse) -> (String, JoinHandle<String>) {
     (format!("http://{address}/v1"), handle)
 }
 
-fn eval_with_judge(content: &str, judge_body: &str, status: u16) -> (Output, String) {
+fn eval_with_judge_custom(
+    content: &str,
+    judge_body: &str,
+    status: u16,
+    extra_env: &[(&str, &str)],
+) -> (Output, String) {
     let response_body = if status == 200 {
         chat_completion(judge_body)
     } else {
@@ -146,7 +151,8 @@ fn eval_with_judge(content: &str, judge_body: &str, status: u16) -> (Output, Str
         status,
         body: response_body,
     });
-    let output = Command::new(env!("CARGO_BIN_EXE_clone-self"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_clone-self"));
+    command
         .args([
             "eval",
             &fixture(content),
@@ -161,10 +167,41 @@ fn eval_with_judge(content: &str, judge_body: &str, status: u16) -> (Output, Str
         .env("CLONE_SELF_JUDGE_MODEL", "mock-model")
         .env("CLONE_SELF_JUDGE_API_KEY", "test-key")
         .env("CLONE_SELF_JUDGE_TIMEOUT_SECS", "5")
-        .output()
-        .expect("run clone-self");
+        .env_remove("CLONE_SELF_JUDGE_EXTRA_HEADERS");
+    for (key, value) in extra_env {
+        command.env(key, value);
+    }
+    let output = command.output().expect("run clone-self");
     let request = handle.join().expect("mock server thread");
     (output, request)
+}
+
+fn eval_with_judge(content: &str, judge_body: &str, status: u16) -> (Output, String) {
+    eval_with_judge_custom(content, judge_body, status, &[])
+}
+
+fn eval_llm_without_server(extra_env: &[(&str, &str)]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_clone-self"));
+    command
+        .args([
+            "eval",
+            &fixture("content/pass.md"),
+            "--profile",
+            &fixture("profile"),
+            "--judge",
+            "llm",
+            "--format",
+            "json",
+        ])
+        .env("CLONE_SELF_JUDGE_BASE_URL", "http://127.0.0.1:9/v1")
+        .env("CLONE_SELF_JUDGE_MODEL", "mock-model")
+        .env("CLONE_SELF_JUDGE_API_KEY", "test-key")
+        .env("CLONE_SELF_JUDGE_TIMEOUT_SECS", "5")
+        .env_remove("CLONE_SELF_JUDGE_EXTRA_HEADERS");
+    for (key, value) in extra_env {
+        command.env(key, value);
+    }
+    command.output().expect("run clone-self")
 }
 
 fn report_from(output: &Output) -> Value {
@@ -309,15 +346,78 @@ fn http_error_falls_back_to_rules_only() {
 }
 
 #[test]
-fn ungrounded_quote_falls_back_to_rules_only() {
-    let mut value: Value = serde_json::from_str(&judge_json([22, 23, 26, 19], PASS_EVIDENCE, json!([]))).unwrap();
-    value["criteria"][0]["evidence"] = json!(["câu bịa đặt không có trong bài"]);
+fn ungrounded_quote_falls_back_to_rules_only_without_echoing_quote() {
+    const QUOTE_SENTINEL: &str = "SECRET-QUOTE-SENTINEL-NOT-IN-CONTENT";
+    let mut value: Value =
+        serde_json::from_str(&judge_json([22, 23, 26, 19], PASS_EVIDENCE, json!([]))).unwrap();
+    value["criteria"][0]["evidence"] = json!([QUOTE_SENTINEL]);
     let (output, _request) = eval_with_judge("content/pass.md", &value.to_string(), 200);
     let report = report_from(&output);
     assert_eq!(report["mode"], "rules_only");
     assert_eq!(report["verdict"], "NEEDS_JUDGE");
     assert!(report["score"].is_null());
-    assert!(report["judge_error"].as_str().unwrap().contains("grounded"));
+    let judge_error = report["judge_error"].as_str().unwrap();
+    assert!(judge_error.contains("grounded"), "{judge_error}");
+    assert!(!judge_error.contains(QUOTE_SENTINEL), "{judge_error}");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(QUOTE_SENTINEL));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains(QUOTE_SENTINEL));
+    assert_no_key(&output);
+}
+
+#[test]
+fn extra_headers_are_sent_with_canonical_auth() {
+    let body = judge_json([22, 23, 26, 19], PASS_EVIDENCE, json!([]));
+    let (output, request) = eval_with_judge_custom(
+        "content/pass.md",
+        &body,
+        200,
+        &[(
+            "CLONE_SELF_JUDGE_EXTRA_HEADERS",
+            r#"{"x-test-header":"abc","User-Agent":"clone-self-test"}"#,
+        )],
+    );
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "llm_judge");
+    assert_eq!(report["verdict"], "PASS");
+    let lower_request = request.to_lowercase();
+    assert!(lower_request.contains("x-test-header: abc"), "{request}");
+    assert!(lower_request.contains("user-agent: clone-self-test"), "{request}");
+    assert!(lower_request.contains("authorization: bearer test-key"), "{request}");
+    assert_no_key(&output);
+}
+
+#[test]
+fn forbidden_authorization_header_falls_back_without_echoing_value() {
+    let output = eval_llm_without_server(&[(
+        "CLONE_SELF_JUDGE_EXTRA_HEADERS",
+        r#"{"Authorization":"Bearer evil-value"}"#,
+    )]);
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "rules_only");
+    assert_eq!(report["verdict"], "NEEDS_JUDGE");
+    assert!(report["score"].is_null());
+    let judge_error = report["judge_error"].as_str().unwrap();
+    assert!(judge_error.contains("Authorization"), "{judge_error}");
+    assert!(!judge_error.contains("evil-value"), "{judge_error}");
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("evil-value"));
+    assert_no_key(&output);
+}
+
+#[test]
+fn invalid_extra_headers_do_not_echo_values() {
+    let output = eval_llm_without_server(&[(
+        "CLONE_SELF_JUDGE_EXTRA_HEADERS",
+        r#"{"x-test":"SECRET-HEADER-VALUE\r\nInjected: 1"}"#,
+    )]);
+    let report = report_from(&output);
+    assert_eq!(report["mode"], "rules_only");
+    assert_eq!(report["verdict"], "NEEDS_JUDGE");
+    assert!(report["score"].is_null());
+    let judge_error = report["judge_error"].as_str().unwrap();
+    assert!(judge_error.contains("x-test"), "{judge_error}");
+    assert!(!judge_error.contains("SECRET-HEADER-VALUE"), "{judge_error}");
+    assert!(!judge_error.contains("Injected"), "{judge_error}");
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("SECRET-HEADER-VALUE"));
     assert_no_key(&output);
 }
 
@@ -349,6 +449,7 @@ fn missing_judge_env_falls_back_without_network() {
         .env_remove("CLONE_SELF_JUDGE_MODEL")
         .env_remove("CLONE_SELF_JUDGE_API_KEY")
         .env_remove("CLONE_SELF_JUDGE_TIMEOUT_SECS")
+        .env_remove("CLONE_SELF_JUDGE_EXTRA_HEADERS")
         .output()
         .expect("run clone-self");
     let report = report_from(&output);
