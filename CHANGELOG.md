@@ -15,6 +15,8 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - MCP unit tests for protocol negotiation, notifications, tool schemas, lens privacy, offline evaluation verdicts, JSON output, bad arguments, and JSON-RPC errors.
 - MCP stdio integration tests: spawned `clone-self mcp --profile <fixture>` session covering initialize, notification (no response), tools/list, lens, evaluate_content in Markdown and JSON, unknown tool error, malformed JSON parse error, stdout protocol-only, EOF exit, and invalid-profile startup failure.
 - Complete setup manual at `docs/MANUAL_SETUP_CLONE_SELF.md` (Vietnamese): build, create a Clone-Self profile from templates, optional self-report/MBTI, validate, evaluate offline/LLM judge, connect MCP agents (OpenCode/Claude/Codex), share export, corrections, troubleshooting, checklist.
+- MCP LLM-judge integration tests in `crates/clone-self/tests/mcp_judge.rs`: mock success (canonical `Authorization`, custom extra header, Rust-recomputed PASS 90) and fallback for missing env/closed port (tool success, `rules_only`, `score=null`, `judge_error` set, secret not echoed).
+- Manual/security docs: OpenCode `environment` judge wiring, Codex judge env table, explicit LLM-judge egress/privacy warning, MCP profile-reload note, and complete version-bump steps including `Cargo.lock` and the `skill_assets.rs` version pin.
 
 ### Changed
 

@@ -229,6 +229,8 @@ Nếu lỗi, đọc từng dòng: file nào, lỗi gì. Lỗi validate không in
 
 Cần endpoint OpenAI-compatible. Đặt biến môi trường trong shell hoặc cấu hình của agent; **không ghi key vào repo**.
 
+> **Cảnh báo quyền riêng tư:** `--judge llm` (CLI) / `judge:"llm"` (MCP) gửi `self.md`, `persona.md`, nhãn tiêu chí, nhãn hard-fail và **toàn bộ nội dung cần chấm** tới endpoint `CLONE_SELF_JUDGE_BASE_URL`. Chỉ dùng endpoint/provider bạn tin cậy. `--judge off` / `judge:"off"` giữ toàn bộ xử lý local và không gọi mạng.
+
 | Biến | Bắt buộc | Mặc định | Ý nghĩa |
 |---|---|---|---|
 | `CLONE_SELF_JUDGE_BASE_URL` | có | — | Base URL, ví dụ `https://api.example.com/v1`; CLI gọi thêm `/chat/completions` (hoặc dùng nguyên URL nếu đã kết thúc bằng `/chat/completions`) |
@@ -306,14 +308,21 @@ Tạo/sửa `opencode.json` (hoặc `opencode.jsonc`) ở project hoặc global.
           "<PROFILE_DIR>"
         ],
         "protocol": "legacy",
-        "codemode": false
+        "codemode": false,
+        "environment": {
+          "CLONE_SELF_JUDGE_BASE_URL": "https://api.example.com/v1",
+          "CLONE_SELF_JUDGE_MODEL": "your-model",
+          "CLONE_SELF_JUDGE_API_KEY": "{env:CLONE_SELF_JUDGE_API_KEY}"
+        }
       }
     }
   }
 }
 ```
 
-Nếu dùng bản OpenCode cũ, cấu hình có thể đặt trực tiếp dưới `mcp` (`"mcp": { "clone-self": { "type": "local", "command": [...] } }`); kiểm tra `opencode mcp list` và `/mcps` để xem server đã kết nối chưa. OpenCode đặt tên tool dạng `<server>_<tool>`, ví dụ `clone-self_evaluate_content`.
+- `environment` là string map truyền vào tiến trình MCP. OpenCode tự thay `{env:CLONE_SELF_JUDGE_API_KEY}` bằng biến môi trường **của OpenCode**; không viết `$CLONE_SELF_JUDGE_API_KEY` trong JSON và không dán key trực tiếp vào file.
+- Nếu chỉ chấm offline (`judge: "off"`), bỏ khối `environment`. Nếu bật `judge: "llm"`, đặt `CLONE_SELF_JUDGE_API_KEY` trong môi trường OpenCode trước khi khởi động; xem cảnh báo quyền riêng tư ở mục 5.2.
+- Nếu dùng bản OpenCode cũ, cấu hình có thể đặt trực tiếp dưới `mcp` (`"mcp": { "clone-self": { "type": "local", "command": [...] } }`); kiểm tra `opencode mcp list` và `/mcps` để xem server đã kết nối chưa. OpenCode đặt tên tool dạng `<server>_<tool>`, ví dụ `clone-self_evaluate_content`.
 
 ### 6.3 Claude Desktop / host dùng `mcpServers`
 
@@ -354,6 +363,15 @@ Nếu muốn server tự dùng LLM judge, thêm biến môi trường vào khố
 [mcp_servers.clone-self]
 command = "<BINARY>"
 args = ["mcp", "--profile", "<PROFILE_DIR>"]
+```
+
+Nếu muốn MCP server tự gọi LLM judge, thêm bảng `env` (không commit file config có key):
+
+```toml
+[mcp_servers.clone-self.env]
+CLONE_SELF_JUDGE_BASE_URL = "https://api.example.com/v1"
+CLONE_SELF_JUDGE_MODEL = "your-model"
+CLONE_SELF_JUDGE_API_KEY = "<API_KEY>"
 ```
 
 ### 6.5 Kiểm tra MCP thủ công
@@ -398,6 +416,8 @@ hãy nói rõ báo cáo đang là rule-only.
 - `get_evaluation_lens` trả `self.md`/`persona.md` cho agent đang kết nối. Chỉ dùng agent tin cậy.
 - Không đưa `--profile` trỏ tới thư mục công khai; hồ sơ cá nhân giữ trong `clones/` (gitignored).
 - Không in key ra log; key chỉ nằm trong biến môi trường của tiến trình/host.
+- **Egress khi dùng LLM judge:** `judge:"llm"` (MCP) hoặc `--judge llm` (CLI) gửi `self.md`, `persona.md`, nhãn tiêu chí, nhãn hard-fail và toàn bộ nội dung cần chấm tới `CLONE_SELF_JUDGE_BASE_URL`. Chỉ dùng endpoint/provider bạn tin cậy. `judge:"off"` / `--judge off` không gửi dữ liệu ra ngoài.
+- MCP server validate và nạp hồ sơ **một lần lúc khởi động**. Sau khi sửa `profile.yaml`, `self.md`, `persona.md` hay `rubric.md`, hãy khởi động lại MCP server hoặc reconnect trong host để dùng bản mới.
 
 ---
 
@@ -424,7 +444,7 @@ Khi bạn muốn sửa hồ sơ hoặc rubric:
 2. Sửa evidence/self/persona/rubric liên quan; mâu thuẫn ghi vào `conflicts.md`.
 3. Tăng `version` trong `profile.yaml`: sửa nhỏ → patch; thêm nguồn/tiêu chí mới → minor.
 4. Chạy lại `validate`; nếu rubric đổi, chạy lại 1–2 bài mẫu để xem verdict có hợp lý không.
-5. Nếu bạn sửa **repo code/docs** (không phải hồ sơ local): tăng `VERSION` + `crates/clone-self/Cargo.toml` + `clone-self/SKILL.md` theo semver, cập nhật `CHANGELOG.md`; **không** bump `package.json` / `SKILL.md` gốc của Distilly (giữ `1.0.0`).
+5. Nếu bạn sửa **repo code/docs** (không phải hồ sơ local): tăng version đồng bộ ở `VERSION`, `crates/clone-self/Cargo.toml` và `clone-self/SKILL.md` theo semver; cập nhật `Cargo.lock` (`cargo build --manifest-path crates/clone-self/Cargo.toml` không `--locked`, hoặc `cargo update -p clone-self --manifest-path crates/clone-self/Cargo.toml`); cập nhật literal version trong `crates/clone-self/tests/skill_assets.rs`; cập nhật `CHANGELOG.md`; chạy `cargo test -j 1 --manifest-path crates/clone-self/Cargo.toml --locked`. **Không** bump `package.json` / `SKILL.md` gốc của Distilly (giữ `1.0.0`).
 
 Agent có thể hỗ trợ qua Skill `clone-self/SKILL.md` và các prompt trong `clone-self/prompts/`.
 
@@ -457,6 +477,7 @@ Agent có thể hỗ trợ qua Skill `clone-self/SKILL.md` và các prompt trong
 - [ ] `<BINARY> validate --profile clones/<slug>` trả `OK`.
 - [ ] `<BINARY> eval <bài> --profile clones/<slug> --judge off` cho verdict hợp lý, `score = null`.
 - [ ] (Nếu dùng) `<BINARY> eval <bài> ... --judge llm` chạy được, hoặc fallback có `judge_error` rõ ràng.
+- [ ] Nếu dùng LLM judge: đã xác nhận endpoint tin cậy và hiểu rằng `self.md`, `persona.md`, nhãn tiêu chí/hard-fail và nội dung cần chấm sẽ được gửi tới endpoint đó.
 - [ ] Agent kết nối MCP, gọi được `get_evaluation_lens` và `evaluate_content`.
 - [ ] `export --share` chỉ tạo `README.md`, `profile.yaml`, `rubric.md`; không lộ owner/path/secret.
 - [ ] Không commit `clones/`, token hay nội dung riêng tư.

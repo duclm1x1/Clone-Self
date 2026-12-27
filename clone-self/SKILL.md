@@ -86,7 +86,7 @@ Repo Clone-Self chạy được MCP server local qua stdio:
 clone-self mcp --profile clones/<slug>
 ```
 
-Agent gọi `get_evaluation_lens` để nạp lăng kính đánh giá, rồi `evaluate_content` (`judge: "off" | "llm"`, `format: "markdown" | "json"`). Hướng dẫn cấu hình OpenCode, Claude Desktop và Codex nằm trong `docs/MANUAL_SETUP_CLONE_SELF.md` (mục 6). Server chỉ local, không mở cổng mạng; không đưa hồ sơ cá nhân cho agent không tin cậy.
+Agent gọi `get_evaluation_lens` để nạp lăng kính đánh giá, rồi `evaluate_content` (`judge: "off" | "llm"`, `format: "markdown" | "json"`). Hướng dẫn cấu hình OpenCode, Claude Desktop và Codex nằm trong `docs/MANUAL_SETUP_CLONE_SELF.md` của repo Clone-Self (mục 6; file này không nằm trong payload Skill `clone-self/` khi cài lẻ). Server chỉ local, không mở cổng mạng; không đưa hồ sơ cá nhân cho agent không tin cậy.
 
 ## Checklist trước khi báo xong
 
