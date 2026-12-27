@@ -17,6 +17,7 @@ Clone-Self versions are independent from the upstream Distilly version pinned in
 - Deterministic rule engine, Markdown/JSON evaluation reports, and `clone-self validate` / `eval --judge off` CLI with golden fixture coverage.
 - Hidden non-serialized `rubric_criteria` on reports so offline Markdown can show the max-points table without emitting scores.
 - Optional OpenAI-compatible LLM judge (`eval --judge llm`) with strict response validation, quote grounding, Rust-side total recomputation, merged hard-fails, and rules-only fallback on any judge failure.
+- Share-safe `export --share` bundle (`README.md`, `profile.yaml`, `rubric.md`) that excludes private profile files, owner identity, source paths, evidence, and regex patterns from the summary; refuses non-empty output and secret-like content.
 
 ## [0.1.0] - 2026-12-27
 

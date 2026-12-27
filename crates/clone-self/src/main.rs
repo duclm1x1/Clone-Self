@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand, ValueEnum};
+use clone_self::export::export_share;
 use clone_self::judge::{call_judge, JudgeConfig};
 use clone_self::profile::validate_profile;
 use clone_self::report::{judged_report, render_json, render_markdown, rules_only_report, Report};
@@ -41,6 +42,18 @@ enum Command {
         /// Write the report to this file instead of stdout.
         #[arg(long)]
         output: Option<PathBuf>,
+    },
+    /// Export a share-safe public bundle (metadata and rubric only).
+    Export {
+        /// Profile directory.
+        #[arg(long)]
+        profile: PathBuf,
+        /// Required acknowledgement: export the share-safe public bundle.
+        #[arg(long)]
+        share: bool,
+        /// New or empty output directory for README.md, profile.yaml, and rubric.md.
+        #[arg(long)]
+        output: PathBuf,
     },
 }
 
@@ -141,6 +154,26 @@ fn run() -> Result<(), String> {
                     .map_err(|error| format!("cannot write output {}: {error}", path.display()))?;
             } else {
                 print!("{rendered}");
+            }
+            Ok(())
+        }
+        Command::Export {
+            profile,
+            share,
+            output,
+        } => {
+            if !share {
+                return Err(
+                    "export requires --share (only share-safe bundles are supported)".to_string(),
+                );
+            }
+            let profile = validate_profile(&profile).map_err(|errors| {
+                format_errors("invalid profile", &profile, &errors)
+            })?;
+            let files = export_share(&profile, &output)
+                .map_err(|errors| format_errors("export failed for", &output, &errors))?;
+            for file in files {
+                println!("{}", file.display());
             }
             Ok(())
         }
